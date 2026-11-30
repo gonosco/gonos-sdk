@@ -70,15 +70,16 @@ export function verifyWebhookSignature(opts: VerifyWebhookOptions): VerifyWebhoo
     flatHeaders[k.toLowerCase()] = Array.isArray(v) ? (v[0] ?? "") : v;
   }
   try {
-    // Pass secret as raw bytes with format:"raw" so the library uses the
-    // HMAC key material as-is. Without format:"raw" a string secret is
-    // base64-decoded (Standard Webhooks' whsec_ convention), but Gonos
-    // endpoints store the secret plain and the sender-side signer HMACs
-    // with `secret.encode()`. Both sides must agree on the key material.
-    new Webhook(new TextEncoder().encode(opts.secret), { format: "raw" }).verify(
-      opts.payload,
-      flatHeaders,
-    );
+    // Pass secret as ``string`` so the library strips the ``whsec_`` prefix
+    // and base64-decodes the remainder to recover the raw HMAC key — the
+    // Standard Webhooks convention. Gonos emits ``whsec_<base64>`` secrets
+    // and the backend signer HMACs with the same decoded bytes, so sender
+    // and receiver agree on the key material. (gonos#3064 clean cutover —
+    // the prior behaviour, wrapping the secret in ``TextEncoder().encode``
+    // with ``format:"raw"``, keyed on the UTF-8 bytes of the whole
+    // ``whsec_...`` string and worked only because both sides agreed on
+    // that non-spec shape.)
+    new Webhook(opts.secret).verify(opts.payload, flatHeaders);
     return { verified: true };
   } catch (e) {
     if (e instanceof WebhookVerificationError) {
