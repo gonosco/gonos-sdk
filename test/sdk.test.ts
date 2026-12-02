@@ -745,3 +745,109 @@ describe("0.5.0 changes", () => {
     }
   });
 });
+
+// 0.5.3 — webhook resource expansion. Mirror gonos#3070 (Python SDK) so
+// TypeScript integrators can verify endpoints, replay failed deliveries,
+// and inspect the delivery log without dropping to raw HTTP.
+describe("0.5.3 webhook resource expansion (gonos#3130)", () => {
+  it("webhooks.verify POSTs to /webhooks/{id}/verify with the encoded ID", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { verified: true },
+    }));
+    const result = await client.webhooks.verify("ep 1/weird");
+    expect(result).toEqual({ verified: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.method).toBe("POST");
+    expect(calls[0]!.url).toBe(
+      "https://api.example.com/api/v1/webhooks/ep%201%2Fweird/verify",
+    );
+    expect(calls[0]!.url).not.toContain("ep 1/weird");
+  });
+
+  it("webhooks.testPing POSTs to /webhooks/{id}/test", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { delivered: true },
+    }));
+    const result = await client.webhooks.testPing("ep_1");
+    expect(result).toEqual({ delivered: true });
+    expect(calls[0]!.method).toBe("POST");
+    expect(calls[0]!.url).toBe("https://api.example.com/api/v1/webhooks/ep_1/test");
+  });
+
+  it("webhooks.listDeliveries omits the query string when no filters supplied", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { items: [] },
+    }));
+    await client.webhooks.listDeliveries();
+    const url = new URL(calls[0]!.url);
+    expect(url.pathname).toBe("/api/v1/webhooks/deliveries");
+    expect(url.search).toBe("");
+  });
+
+  it("webhooks.listDeliveries builds the query string from supplied filters", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { items: [], total: 0, page: 2, per_page: 25 },
+    }));
+    await client.webhooks.listDeliveries({
+      event_type: "check.completed",
+      status: "failed",
+      page: 2,
+      per_page: 25,
+    });
+    const url = new URL(calls[0]!.url);
+    expect(url.pathname).toBe("/api/v1/webhooks/deliveries");
+    expect(url.searchParams.get("event_type")).toBe("check.completed");
+    expect(url.searchParams.get("status")).toBe("failed");
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("per_page")).toBe("25");
+  });
+
+  it("webhooks.getDelivery GETs /webhooks/deliveries/{id} with the encoded ID", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { id: "dlv_1", status: "delivered" },
+    }));
+    const result = await client.webhooks.getDelivery("dlv 1/x");
+    expect(result).toMatchObject({ id: "dlv_1" });
+    expect(calls[0]!.method).toBe("GET");
+    expect(calls[0]!.url).toBe(
+      "https://api.example.com/api/v1/webhooks/deliveries/dlv%201%2Fx",
+    );
+  });
+
+  it("webhooks.replayDelivery POSTs to /webhooks/deliveries/{id}/replay", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { id: "dlv_1", status: "pending" },
+    }));
+    const result = await client.webhooks.replayDelivery("dlv_1");
+    expect(result).toMatchObject({ status: "pending" });
+    expect(calls[0]!.method).toBe("POST");
+    expect(calls[0]!.url).toBe(
+      "https://api.example.com/api/v1/webhooks/deliveries/dlv_1/replay",
+    );
+  });
+
+  it("webhooks.replayDelivery propagates 422 as ValidationError (e.g. NOT_FAILED)", async () => {
+    const { client } = mockClient(() => ({
+      status: 422,
+      body: {
+        error: "validation_error",
+        error_code: "NOT_FAILED",
+        detail: "delivery is not in a failed state",
+      },
+    }));
+    await client.webhooks.replayDelivery("dlv_live").then(
+      () => {
+        throw new Error("expected rejection");
+      },
+      (err: unknown) => {
+        expect(err).toBeInstanceOf(ValidationError);
+      },
+    );
+  });
+});
