@@ -4,6 +4,8 @@ import { BaseResource } from "./base.js";
 import type {
   ConsentSessionCreateBody,
   ConsentSessionResponse,
+  ConsentSessionResumeResponse,
+  HostedConsentStatusResponse,
 } from "../api-types.js";
 import type { Paginated } from "../models.js";
 
@@ -37,6 +39,26 @@ export class ConsentResource extends BaseResource {
     return this.request<ConsentSessionResponse>({
       method: "GET",
       path: `/consent-sessions/${encodeURIComponent(sessionId)}`,
+    });
+  }
+
+  /** Read the current signing state and the latest recovery details. */
+  status(sessionId: string): Promise<HostedConsentStatusResponse> {
+    return this.request<HostedConsentStatusResponse>({
+      method: "GET",
+      path: `/consent-sessions/${encodeURIComponent(sessionId)}/status`,
+    });
+  }
+
+  /** Replace the link. Reuse the same idempotency key for retries of one action. */
+  resume(
+    sessionId: string,
+    options: { idempotency_key?: string } = {},
+  ): Promise<ConsentSessionResumeResponse> {
+    return this.request<ConsentSessionResumeResponse>({
+      method: "POST",
+      path: `/consent-sessions/${encodeURIComponent(sessionId)}/resume`,
+      headers: options.idempotency_key ? { "Idempotency-Key": options.idempotency_key } : undefined,
     });
   }
 

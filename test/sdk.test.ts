@@ -572,6 +572,24 @@ describe("0.4.1 security fixes", () => {
       await client.consent.get("cs 1&b=c");
       expect(calls[0].url).toContain("cs%201%26b%3Dc");
     });
+
+    it("consent.status reads recovery state and consent.resume issues a link", async () => {
+      const { client, calls } = mockClient(({ method }) => ({
+        status: 200,
+        body: method === "GET"
+          ? { status: "awaiting_signature", can_resume: true }
+          : { hosted_url: "https://sandbox.gonos.co/consent-flow?token=synthetic" },
+      }));
+      const status = await client.consent.status("cs/1");
+      expect(status.can_resume).toBe(true);
+      const session = await client.consent.resume("cs/1", { idempotency_key: "one-action" });
+      expect(session.hosted_url).toContain("consent-flow");
+      expect(calls[0].url).toContain("/consent-sessions/cs%2F1/status");
+      expect(calls[0].method).toBe("GET");
+      expect(calls[1].url).toContain("/consent-sessions/cs%2F1/resume");
+      expect(calls[1].method).toBe("POST");
+      expect(calls[1].headers["Idempotency-Key"]).toBe("one-action");
+    });
   });
 });
 

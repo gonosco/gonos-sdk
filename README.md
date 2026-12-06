@@ -97,6 +97,16 @@ try {
 }
 ```
 
+## Resume hosted consent
+
+Store the session ID in your backend against the applicant. Call
+`client.consent.status(sessionId)` to get the current signing state and latest
+attempt details. Offer **Reopen Gonos form** when `can_resume` is true.
+After authorizing the applicant’s request, call `client.consent.resume(sessionId)`
+from your backend and open its `hosted_url` for that applicant. Each resume
+keeps the original session expiry. Generate one `idempotency_key` per reopen
+action and reuse it across retries. A new action replaces the previous link.
+
 ## Typed request/response shapes
 
 Spec-accurate types for every operation, generated from the committed
