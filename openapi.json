@@ -67257,6 +67257,7 @@
             "AI_RESTRICTED_FORBIDDEN"
           ],
           "409": [
+            "CANDIDATE_JURISDICTION_UNREADABLE",
             "CONFLICT"
           ]
         },
@@ -67705,7 +67706,7 @@
     },
     "/api/v1/organization/adjudication-rules/{rule_set_id}/dry-run": {
       "post": {
-        "description": "Evaluate a rule set against an existing check's items without persisting results.\n\n**Required scope:** ``org_settings:read``\n\nUseful for previewing how a rule set would classify records before\nactivating it as the organization's default.\n\nThe preview evaluates the records the report would **furnish**, not every\nrecord on the check: expunged and sealed items, records outside the\n\u00a71681c(a) reporting window, medical debt, and marijuana positives withheld\nunder state law are excluded first, exactly as report generation excludes\nthem. Jurisdiction-specific windows are not applied here, so a preview can\nstill be broader than the report it predicts (#1022).",
+        "description": "Evaluate a rule set against an existing check's items without persisting results.\n\n**Required scope:** ``org_settings:read``\n\nUseful for previewing how a rule set would classify records before\nactivating it as the organization's default.\n\nThe preview evaluates the records the report would **furnish**, not every\nrecord on the check: expunged and sealed items, records outside the\n\u00a71681c(a) reporting window, medical debt, and marijuana positives withheld\nunder state law are excluded first, exactly as report generation excludes\nthem. The candidate's jurisdiction is applied as report generation applies\nit -- state non-conviction bans, CA ICRAA, state reporting limits, local\nfair-chance ordinances, the Fair Housing window -- and items under a\n\u00a71681c-2 identity-theft block are excluded (#1022).\n\nAnswers **409** ``CANDIDATE_JURISDICTION_UNREADABLE`` when the candidate's\nstate or city on file\ncannot be read: the jurisdiction the report would apply is then unknown,\nand previewing without it could name a record the report withholds.",
         "operationId": "dry_run_rule_set_api_v1_organization_adjudication_rules__rule_set_id__dry_run_post",
         "parameters": [
           {
@@ -67780,6 +67781,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -67853,6 +67864,9 @@
           ],
           "404": [
             "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
           ]
         },
         "x-required-scopes": [
@@ -112907,6 +112921,7 @@
             "AI_RESTRICTED_FORBIDDEN"
           ],
           "409": [
+            "CANDIDATE_JURISDICTION_UNREADABLE",
             "CONFLICT"
           ]
         },
@@ -113355,7 +113370,7 @@
     },
     "/api/v2/organization/adjudication-rules/{rule_set_id}/dry-run": {
       "post": {
-        "description": "Evaluate a rule set against an existing check's items without persisting results.\n\n**Required scope:** ``org_settings:read``\n\nUseful for previewing how a rule set would classify records before\nactivating it as the organization's default.\n\nThe preview evaluates the records the report would **furnish**, not every\nrecord on the check: expunged and sealed items, records outside the\n\u00a71681c(a) reporting window, medical debt, and marijuana positives withheld\nunder state law are excluded first, exactly as report generation excludes\nthem. Jurisdiction-specific windows are not applied here, so a preview can\nstill be broader than the report it predicts (#1022).",
+        "description": "Evaluate a rule set against an existing check's items without persisting results.\n\n**Required scope:** ``org_settings:read``\n\nUseful for previewing how a rule set would classify records before\nactivating it as the organization's default.\n\nThe preview evaluates the records the report would **furnish**, not every\nrecord on the check: expunged and sealed items, records outside the\n\u00a71681c(a) reporting window, medical debt, and marijuana positives withheld\nunder state law are excluded first, exactly as report generation excludes\nthem. The candidate's jurisdiction is applied as report generation applies\nit -- state non-conviction bans, CA ICRAA, state reporting limits, local\nfair-chance ordinances, the Fair Housing window -- and items under a\n\u00a71681c-2 identity-theft block are excluded (#1022).\n\nAnswers **409** ``CANDIDATE_JURISDICTION_UNREADABLE`` when the candidate's\nstate or city on file\ncannot be read: the jurisdiction the report would apply is then unknown,\nand previewing without it could name a record the report withholds.",
         "operationId": "dry_run_rule_set_api_v2_organization_adjudication_rules__rule_set_id__dry_run_post",
         "parameters": [
           {
@@ -113430,6 +113445,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -113503,6 +113528,9 @@
           ],
           "404": [
             "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
           ]
         },
         "x-required-scopes": [
