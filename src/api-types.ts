@@ -44,6 +44,9 @@ export type CheckResponse = Schemas["CheckResponse"];
 // Consent
 export type ConsentSessionCreateBody = Schemas["ConsentSessionCreate"];
 export type ConsentSessionResponse = Schemas["ConsentSessionResponse"];
+export type ConsentSigningAttempt = Schemas["ConsentSigningAttempt"];
+export type HostedConsentStatusResponse = Schemas["HostedConsentStatusResponse"];
+export type ConsentSessionResumeResponse = Schemas["ConsentSessionResumeResponse"];
 
 // Reports
 export type ReportResponse = Schemas["ReportResponse"];
