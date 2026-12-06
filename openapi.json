@@ -9042,17 +9042,20 @@
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "hosted_url": {
             "description": "Private candidate-facing link. Share only with the candidate.",
             "title": "Hosted Url",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "session_id": {
             "format": "uuid",
             "title": "Session Id",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           }
         },
         "required": [
@@ -9183,7 +9186,8 @@
           "attempted_at": {
             "format": "date-time",
             "title": "Attempted At",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "error_code": {
             "anyOf": [
@@ -9194,7 +9198,8 @@
                 "type": "null"
               }
             ],
-            "title": "Error Code"
+            "title": "Error Code",
+            "x-added-in": "2026-12-05"
           },
           "fields": {
             "description": "Names of rejected fields, without submitted values.",
@@ -9202,17 +9207,20 @@
               "type": "string"
             },
             "title": "Fields",
-            "type": "array"
+            "type": "array",
+            "x-added-in": "2026-12-05"
           },
           "reference_id": {
             "format": "uuid",
             "title": "Reference Id",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "retryable": {
             "description": "The same link can be used after following recovery guidance.",
             "title": "Retryable",
-            "type": "boolean"
+            "type": "boolean",
+            "x-added-in": "2026-12-05"
           }
         },
         "required": [
@@ -18213,12 +18221,14 @@
           "can_resume": {
             "description": "Whether a new signing link can be issued now.",
             "title": "Can Resume",
-            "type": "boolean"
+            "type": "boolean",
+            "x-added-in": "2026-12-05"
           },
           "check_id": {
             "format": "uuid",
             "title": "Check Id",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "completed_at": {
             "anyOf": [
@@ -18230,17 +18240,20 @@
                 "type": "null"
               }
             ],
-            "title": "Completed At"
+            "title": "Completed At",
+            "x-added-in": "2026-12-05"
           },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "identity_update_needed": {
             "default": false,
             "title": "Identity Update Needed",
-            "type": "boolean"
+            "type": "boolean",
+            "x-added-in": "2026-12-05"
           },
           "last_signing_attempt": {
             "anyOf": [
@@ -18250,7 +18263,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "x-added-in": "2026-12-05"
           },
           "recovery_action": {
             "enum": [
@@ -18260,12 +18274,14 @@
               "try_later"
             ],
             "title": "Recovery Action",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "session_id": {
             "format": "uuid",
             "title": "Session Id",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           },
           "status": {
             "enum": [
@@ -18275,7 +18291,8 @@
               "cancelled"
             ],
             "title": "Status",
-            "type": "string"
+            "type": "string",
+            "x-added-in": "2026-12-05"
           }
         },
         "required": [
@@ -48206,7 +48223,7 @@
     },
     "/api/v1/consent-sessions/{session_id}/resume": {
       "post": {
-        "description": "Replace the signing link for the same unsigned session and check.\n\nUse the same Idempotency-Key for all retries of one reopen action. A new\naction invalidates the prior link. The original expiry still applies.\nCall from your backend and share the returned link only with the candidate.",
+        "description": "Replace the signing link for the same unsigned session and check.\n\nUse the same Idempotency-Key for all retries of one reopen action. A new\naction invalidates the prior link. The original expiry still applies.\nCall from your backend and share the returned link only with the candidate.\n\n**Required scope:** `consent_sessions:write`",
         "operationId": "resume_hosted_consent_api_v1_consent_sessions__session_id__resume_post",
         "parameters": [
           {
@@ -48386,7 +48403,7 @@
     },
     "/api/v1/consent-sessions/{session_id}/status": {
       "get": {
-        "description": "Report current signing status and the latest diagnostic without issuing a link.",
+        "description": "Report current signing status and the latest diagnostic without issuing a link.\n\n**Required scope:** `consent_sessions:read`",
         "operationId": "get_hosted_consent_status_api_v1_consent_sessions__session_id__status_get",
         "parameters": [
           {
@@ -92951,7 +92968,7 @@
     },
     "/api/v2/consent-sessions/{session_id}/resume": {
       "post": {
-        "description": "Replace the signing link for the same unsigned session and check.\n\nUse the same Idempotency-Key for all retries of one reopen action. A new\naction invalidates the prior link. The original expiry still applies.\nCall from your backend and share the returned link only with the candidate.",
+        "description": "Replace the signing link for the same unsigned session and check.\n\nUse the same Idempotency-Key for all retries of one reopen action. A new\naction invalidates the prior link. The original expiry still applies.\nCall from your backend and share the returned link only with the candidate.\n\n**Required scope:** `consent_sessions:write`",
         "operationId": "resume_hosted_consent_api_v2_consent_sessions__session_id__resume_post",
         "parameters": [
           {
@@ -93131,7 +93148,7 @@
     },
     "/api/v2/consent-sessions/{session_id}/status": {
       "get": {
-        "description": "Report current signing status and the latest diagnostic without issuing a link.",
+        "description": "Report current signing status and the latest diagnostic without issuing a link.\n\n**Required scope:** `consent_sessions:read`",
         "operationId": "get_hosted_consent_status_api_v2_consent_sessions__session_id__status_get",
         "parameters": [
           {
