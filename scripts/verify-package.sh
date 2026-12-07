@@ -41,12 +41,18 @@ test -f "$TARBALL" || { echo "FAIL: npm pack produced no tarball"; exit 1; }
 
 echo "==> Checking the tarball carries what the manifest promises"
 CONTENTS="$(tar -tzf "$TARBALL")"
-for required in package/package.json package/README.md package/LICENSE; do
+for required in package/package.json package/README.md package/CHANGELOG.md package/LICENSE; do
   grep -qx "$required" <<<"$CONTENTS" || {
     echo "FAIL: $required missing from the tarball — check the 'files' allowlist"
     exit 1
   }
 done
+
+VERSION="$(node -p 'require("./package.json").version')"
+grep -Fxq "## $VERSION" CHANGELOG.md || {
+  echo "FAIL: CHANGELOG.md has no entry for $VERSION"
+  exit 1
+}
 
 # Every path the manifest points at must exist in the tarball. This is the
 # specific defect that shipped: an exports entry naming a file the build
@@ -77,15 +83,34 @@ npm install --no-audit --no-fund --silent "$TARBALL" >/dev/null 2>&1
 
 echo "==> Importing by package name, the way a consumer does"
 node --input-type=module -e '
-  import { GonosClient, verifyWebhookSignature, ApiError } from "@gonos/sdk";
-  for (const [name, v] of Object.entries({ GonosClient, verifyWebhookSignature, ApiError })) {
+  import assert from "node:assert/strict";
+  import {
+    ApiError,
+    EnvironmentMismatchError,
+    GonosClient,
+    verifyWebhookSignature,
+  } from "@gonos/sdk";
+  for (const [name, v] of Object.entries({ GonosClient, verifyWebhookSignature, ApiError, EnvironmentMismatchError })) {
     if (typeof v !== "function") {
       console.error(`FAIL: ${name} did not resolve to a function (got ${typeof v})`);
       process.exit(1);
     }
   }
-  new GonosClient({ apiKey: "gn_test_verify" });
-  console.log("    import + construct OK");
+  let requestedUrl;
+  const client = new GonosClient({
+    apiKey: "gn_test_verify",
+    fetchImpl: async (url) => {
+      requestedUrl = url;
+      return new Response(null, { status: 204 });
+    },
+  });
+  await client.request({ path: "/api/v1/environment" });
+  assert.equal(requestedUrl, "https://sandbox-api.gonos.co/api/v1/environment");
+  assert.throws(
+    () => new GonosClient({ apiKey: "gn_test_verify", baseUrl: "https://api.gonos.co" }),
+    EnvironmentMismatchError,
+  );
+  console.log("    import + sandbox routing + mismatch error OK");
 '
 
 echo "==> Checking the published types resolve"

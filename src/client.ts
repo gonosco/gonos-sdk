@@ -8,6 +8,7 @@
 
 import {
   ApiError,
+  EnvironmentMismatchError,
   type FieldError,
   RateLimitError,
   STATUS_TO_ERROR,
@@ -24,8 +25,12 @@ import { ReportsResource } from "./resources/reports.js";
 import { UsageResource } from "./resources/usage.js";
 import { WebhooksResource } from "./resources/webhooks.js";
 
+const LIVE_BASE_URL = "https://api.gonos.co";
+const SANDBOX_BASE_URL = "https://sandbox-api.gonos.co";
+
 export interface GonosClientOptions {
   apiKey: string;
+  /** Defaults to the Gonos host matching the API key prefix. */
   baseUrl?: string;
   /** Per-request timeout in milliseconds. Default 30s. */
   timeoutMs?: number;
@@ -103,7 +108,19 @@ export class GonosClient {
     // Exposed to resources so ``checks.create({disposition})`` can
     // fail-fast SDK-side rather than round-trip a 403 from the server.
     this.isSandboxKey = opts.apiKey.startsWith("gn_test_");
-    this.baseUrl = (opts.baseUrl ?? "https://api.gonos.co").replace(/\/$/, "");
+    const canonicalUrl = this.isSandboxKey ? SANDBOX_BASE_URL : LIVE_BASE_URL;
+    if (opts.baseUrl !== undefined && (this.isSandboxKey || opts.apiKey.startsWith("gn_live_"))) {
+      const configuredUrl = new URL(opts.baseUrl);
+      const otherGonosHost = new URL(this.isSandboxKey ? LIVE_BASE_URL : SANDBOX_BASE_URL).hostname;
+      if (configuredUrl.hostname.replace(/\.$/, "") === otherGonosHost) {
+        throw new EnvironmentMismatchError(
+          this.isSandboxKey ? "gn_test_" : "gn_live_",
+          configuredUrl.origin,
+          canonicalUrl,
+        );
+      }
+    }
+    this.baseUrl = (opts.baseUrl ?? canonicalUrl).replace(/\/$/, "");
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
 

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  EnvironmentMismatchError,
   GonosClient,
   NotFoundError,
   RateLimitError,
@@ -44,6 +45,51 @@ function mockClient(responder: (call: RecordedCall) => MockResponse) {
   });
   return { client, calls };
 }
+
+describe("GonosClient environment routing", () => {
+  it.each([
+    ["gn_test_fixture", undefined, "https://sandbox-api.gonos.co"],
+    ["gn_live_fixture", undefined, "https://api.gonos.co"],
+    ["legacy_fixture", undefined, "https://api.gonos.co"],
+    ["gn_test_fixture", "https://api.sandbox.example/gonos/", "https://api.sandbox.example/gonos"],
+    ["gn_live_fixture", "http://localhost:8000/", "http://localhost:8000"],
+    ["gn_test_fixture", "https://sandbox-api.gonos.co/", "https://sandbox-api.gonos.co"],
+    ["legacy_fixture", "https://sandbox-api.gonos.co/", "https://sandbox-api.gonos.co"],
+  ])("routes %s with configured URL %s", async (apiKey, baseUrl, expectedBaseUrl) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+    const client = new GonosClient({ apiKey, baseUrl, fetchImpl });
+
+    await client.request({ path: "/api/v1/environment" });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `${expectedBaseUrl}/api/v1/environment`,
+      expect.any(Object),
+    );
+  });
+
+  it.each([
+    ["gn_test_", "https://API.gonos.co/", "https://api.gonos.co", "https://sandbox-api.gonos.co", "sandbox"],
+    ["gn_live_", "https://sandbox-api.gonos.co./proxy", "https://sandbox-api.gonos.co.", "https://api.gonos.co", "live"],
+  ] as const)("rejects %s with mismatched URL %s before calling fetch", (
+    keyPrefix, baseUrl, configuredOrigin, expectedBaseUrl, expectedMode,
+  ) => {
+    const apiKey = `${keyPrefix}fixture-secret`;
+    const fetchImpl = vi.fn<typeof fetch>();
+
+    expect(() => new GonosClient({ apiKey, baseUrl, fetchImpl })).toThrow(EnvironmentMismatchError);
+    try {
+      new GonosClient({ apiKey, baseUrl, fetchImpl });
+    } catch (error) {
+      expect(error).toMatchObject({
+        key_prefix: keyPrefix,
+        configured_base_url: configuredOrigin,
+        expected_base_url: expectedBaseUrl,
+        expected_mode: expectedMode,
+      });
+      expect(String(error)).not.toContain(apiKey);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
 
 describe("GonosClient resources", () => {
   it("candidates.create POSTs to /api/v1/candidates with the API key", async () => {
