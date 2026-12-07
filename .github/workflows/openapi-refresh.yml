@@ -36,6 +36,10 @@ on:
   repository_dispatch:
     types: [openapi-changed]
 
+concurrency:
+  group: openapi-refresh
+  cancel-in-progress: false
+
 permissions:
   contents: write
   pull-requests: write
@@ -116,7 +120,8 @@ jobs:
         if: steps.drift.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
         with:
-          branch: openapi-refresh/${{ github.run_id }}
+          branch: openapi-refresh/live
+          delete-branch: true
           title: "chore: refresh openapi.json from live API"
           commit-message: "chore: refresh openapi.json from live API"
           body: |

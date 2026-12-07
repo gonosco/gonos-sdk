@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  AuthenticationError,
+  BadGatewayError,
   EnvironmentMismatchError,
   GonosClient,
   NotFoundError,
   RateLimitError,
+  RequestTimeoutError,
   ValidationError,
 } from "../src/index.js";
 
@@ -45,6 +48,46 @@ function mockClient(responder: (call: RecordedCall) => MockResponse) {
   });
   return { client, calls };
 }
+
+describe("GonosClient transport", () => {
+  it.each(["before headers", "during the body"])("enforces the deadline %s", async (phase) => {
+    vi.useFakeTimers();
+    try {
+      const readBody = vi.fn(() => new Promise(() => {}));
+      const fetchImpl = vi.fn<typeof fetch>(() =>
+        phase === "before headers"
+          ? new Promise(() => {})
+          : Promise.resolve(Object.assign(new Response("{}"), { json: readBody })),
+      );
+      const client = new GonosClient({ apiKey: "gn_test_fixture", timeoutMs: 20, fetchImpl });
+      const request = client.request({ path: "/api/v1/environment" });
+      const result = expect(request).rejects.toBeInstanceOf(RequestTimeoutError);
+
+      await vi.advanceTimersByTimeAsync(20);
+      await result;
+      expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+      if (phase === "during the body") expect(readBody).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([null, "not JSON", "null", "[]", '"failure"', '{"detail":[],"error":503}'])(
+    "keeps the 502 status and correlation ID for response %s",
+    async (body) => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(body, { status: 502, headers: { "X-Correlation-ID": "ref-502" } }),
+      );
+      const client = new GonosClient({ apiKey: "gn_test_fixture", fetchImpl });
+      await expect(client.request({ path: "/api/v1/environment" })).rejects.toMatchObject({
+        name: BadGatewayError.name,
+        status_code: 502,
+        detail: null,
+        correlation_id: "ref-502",
+      });
+    },
+  );
+});
 
 describe("GonosClient environment routing", () => {
   it.each([
@@ -88,6 +131,80 @@ describe("GonosClient environment routing", () => {
       expect(String(error)).not.toContain(apiKey);
     }
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("integration helpers", () => {
+  it("health verifies the key and maps the environment response", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { mode: "sandbox", organization: { id: "org_123" } },
+    }));
+    const health = await client.health();
+
+    expect(health).toEqual({
+      ok: true,
+      environment: "sandbox",
+      organization_id: "org_123",
+      latency_ms: expect.any(Number),
+    });
+    expect(calls[0]).toMatchObject({
+      method: "GET",
+      url: "https://api.example.com/api/v1/environment",
+      headers: { "X-API-Key": "gn_test_abc" },
+    });
+  });
+
+  it("health preserves authentication failures", async () => {
+    const { client } = mockClient(() => ({
+      status: 401,
+      body: { detail: "Authentication failed", correlation_id: "ref-auth" },
+    }));
+    await expect(client.health()).rejects.toBeInstanceOf(AuthenticationError);
+  });
+
+  it("listAll follows has_next and preserves filters across pages", async () => {
+    const { client, calls } = mockClient(({ url }) => {
+      const page = Number(new URL(url).searchParams.get("page"));
+      return {
+        status: 200,
+        body: { page, items: [{ id: `candidate-${page}` }], has_next: page === 2 },
+      };
+    });
+    expect(await client.candidates.listAll({ page: 2, per_page: 1, external_id: "external-1" }))
+      .toEqual([{ id: "candidate-2" }, { id: "candidate-3" }]);
+    expect(calls.map(({ url }) => {
+      const query = new URL(url).searchParams;
+      return [query.get("page"), query.get("per_page"), query.get("external_id")];
+    })).toEqual([["2", "1", "external-1"], ["3", "1", "external-1"]]);
+  });
+
+  it("stream fetches no additional pages when the caller stops", async () => {
+    const { client, calls } = mockClient(() => ({
+      status: 200,
+      body: { items: [{ id: "candidate-1" }], has_next: true },
+    }));
+    const candidates = client.candidates.stream();
+    expect(calls).toHaveLength(0);
+    expect((await candidates.next()).value).toEqual({ id: "candidate-1" });
+    await candidates.return(undefined);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("uses the public analytics and usage routes and preserves an empty summary", async () => {
+    const { client, calls } = mockClient(({ url }) => ({
+      status: 200,
+      body: new URL(url).pathname === "/api/v1/usage/summary" ? null : { data: [] },
+    }));
+
+    await client.analytics.get_dashboard();
+    await client.analytics.get_timeseries({ from_date: "2026-01-01", to_date: "2026-01-31" });
+    expect(await client.usage.getSummary({ billing_period: "2026-01" })).toBeNull();
+    expect(calls.map(({ url }) => url)).toEqual([
+      "https://api.example.com/api/v1/analytics/dashboard",
+      "https://api.example.com/api/v1/analytics/timeseries?from_date=2026-01-01&to_date=2026-01-31",
+      "https://api.example.com/api/v1/usage/summary?billing_period=2026-01",
+    ]);
   });
 });
 

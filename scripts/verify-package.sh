@@ -82,15 +82,16 @@ npm init -y >/dev/null 2>&1
 npm install --no-audit --no-fund --silent "$TARBALL" >/dev/null 2>&1
 
 echo "==> Importing by package name, the way a consumer does"
-node --input-type=module -e '
+cat > runtime-probe.mjs <<'PROBE'
   import assert from "node:assert/strict";
   import {
     ApiError,
     EnvironmentMismatchError,
+    RequestTimeoutError,
     GonosClient,
     verifyWebhookSignature,
   } from "@gonos/sdk";
-  for (const [name, v] of Object.entries({ GonosClient, verifyWebhookSignature, ApiError, EnvironmentMismatchError })) {
+  for (const [name, v] of Object.entries({ GonosClient, verifyWebhookSignature, ApiError, EnvironmentMismatchError, RequestTimeoutError })) {
     if (typeof v !== "function") {
       console.error(`FAIL: ${name} did not resolve to a function (got ${typeof v})`);
       process.exit(1);
@@ -111,7 +112,11 @@ node --input-type=module -e '
     EnvironmentMismatchError,
   );
   console.log("    import + sandbox routing + mismatch error OK");
-'
+PROBE
+node runtime-probe.mjs
+if [[ "${SDK_VERIFY_DENO:-false}" == "true" ]]; then
+  deno run --node-modules-dir=manual runtime-probe.mjs
+fi
 
 echo "==> Checking the published types resolve"
 cat > tsconfig.json <<'TSCONFIG'

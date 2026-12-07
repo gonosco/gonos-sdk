@@ -6,11 +6,13 @@
  * method remains available for endpoints not yet covered by a resource.
  */
 
+import type { EnvironmentResponse } from "./api-types.js";
 import {
   ApiError,
   EnvironmentMismatchError,
   type FieldError,
   RateLimitError,
+  RequestTimeoutError,
   STATUS_TO_ERROR,
 } from "./errors.js";
 import { AdverseActionsResource } from "./resources/adverse_actions.js";
@@ -28,11 +30,18 @@ import { WebhooksResource } from "./resources/webhooks.js";
 const LIVE_BASE_URL = "https://api.gonos.co";
 const SANDBOX_BASE_URL = "https://sandbox-api.gonos.co";
 
+export interface GonosHealthResponse {
+  ok: true;
+  environment: EnvironmentResponse["mode"];
+  organization_id: EnvironmentResponse["organization"]["id"];
+  latency_ms: number;
+}
+
 export interface GonosClientOptions {
   apiKey: string;
   /** Defaults to the Gonos host matching the API key prefix. */
   baseUrl?: string;
-  /** Per-request timeout in milliseconds. Default 30s. */
+  /** Deadline for the request and response body in milliseconds. Default 30s. */
   timeoutMs?: number;
   /** Custom fetch implementation. Default: globalThis.fetch. */
   fetchImpl?: typeof fetch;
@@ -70,6 +79,10 @@ function parseRetryAfter(header: string | null): number {
     return Math.max(0, Math.ceil((asDate - Date.now()) / 1000));
   }
   return 60;
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
 }
 
 export class GonosClient {
@@ -137,6 +150,18 @@ export class GonosClient {
     this.usage = new UsageResource(this);
   }
 
+  /** Verify that the API accepts this key and identify its organization. */
+  async health(): Promise<GonosHealthResponse> {
+    const started = performance.now();
+    const environment = await this.request<EnvironmentResponse>({ path: "/api/v1/environment" });
+    return {
+      ok: true,
+      environment: environment.mode,
+      organization_id: environment.organization.id,
+      latency_ms: Math.round(performance.now() - started),
+    };
+  }
+
   async request<T = unknown>(opts: RequestOptions): Promise<T> {
     const url = new URL(this.baseUrl + opts.path);
     if (opts.query) {
@@ -145,61 +170,73 @@ export class GonosClient {
       }
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-    let resp: Response;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new RequestTimeoutError(this.timeoutMs));
+        controller.abort();
+      }, this.timeoutMs);
+    });
     try {
-      resp = await this.fetchImpl(url.toString(), {
-        method: opts.method ?? "GET",
-        // #NNN (2026-08-08 security review): caller-supplied ``opts.headers``
-        // spread FIRST, SDK-managed headers spread LAST so ours always win.
-        // Reverse order (which shipped through 0.4.0) let a caller override
-        // ``X-API-Key`` — high-severity in the ``client.request()``
-        // escape-hatch pattern where integrators sometimes forward HTTP
-        // request headers from untrusted upstream sources.
-        headers: {
-          ...opts.headers,
-          "X-API-Key": this.apiKey,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        signal: controller.signal,
-      });
+      return await Promise.race([this.sendRequest<T>(url, opts, controller.signal), deadline]);
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private async sendRequest<T>(url: URL, opts: RequestOptions, signal: AbortSignal): Promise<T> {
+    const resp = await this.fetchImpl(url.toString(), {
+      method: opts.method ?? "GET",
+      // #NNN (2026-08-08 security review): caller-supplied ``opts.headers``
+      // spread FIRST, SDK-managed headers spread LAST so ours always win.
+      // Reverse order (which shipped through 0.4.0) let a caller override
+      // ``X-API-Key`` — high-severity in the ``client.request()``
+      // escape-hatch pattern where integrators sometimes forward HTTP
+      // request headers from untrusted upstream sources.
+      headers: {
+        ...opts.headers,
+        "X-API-Key": this.apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      signal,
+    });
 
     if (resp.status === 204) {
       return {} as T;
     }
 
-    let data: Record<string, unknown> = {};
+    let body: unknown = {};
     try {
-      data = (await resp.json()) as Record<string, unknown>;
+      body = await resp.json();
     } catch {
       // body wasn't JSON; surface status only
     }
 
     if (resp.ok) {
-      return data as T;
+      return body as T;
     }
 
+    const data = body && typeof body === "object" && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : {};
     const ErrorCls = STATUS_TO_ERROR[resp.status] ?? ApiError;
     const errOpts = {
       status_code: resp.status,
-      error: (data.error as string | undefined) ?? "unknown",
-      detail: (data.detail as string | undefined) ?? null,
-      error_code: (data.error_code as string | undefined) ?? null,
-      correlation_id: (data.correlation_id as string | undefined) ?? null,
+      error: optionalString(data.error) ?? "unknown",
+      detail: optionalString(data.detail),
+      error_code: optionalString(data.error_code),
+      correlation_id: optionalString(data.correlation_id) ?? resp.headers.get("X-Correlation-ID"),
       // Passed through raw; ApiError narrows it, defaulting anything it does
       // not recognize to "ops" so an unknown kind can never become displayable.
-      kind: (data.kind as string | undefined) ?? null,
+      kind: optionalString(data.kind),
       // #733 (0.1.1): preserve per-field validation errors and the
       // one-line fix suggestion the API surfaces on 422s. 0.1.0 dropped
       // both; callers that wanted "which field failed" had to regex
       // ``detail`` or fall back to the low-level ``client.request``.
       field_errors: Array.isArray(data.errors) ? (data.errors as FieldError[]) : null,
-      fix_suggestion: (data.fix_suggestion as string | undefined) ?? null,
+      fix_suggestion: optionalString(data.fix_suggestion),
     };
     if (ErrorCls === RateLimitError) {
       throw new RateLimitError({
