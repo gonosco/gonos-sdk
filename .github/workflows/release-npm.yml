@@ -101,3 +101,33 @@ jobs:
       # monorepo, where this failed with 422).
       - name: Publish
         run: npm publish --access public --provenance
+
+  release-notes:
+    name: Publish release notes
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Publish the changelog entry on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          version="${TAG_NAME#sdk-ts-v}"
+          notes="$(mktemp)"
+          awk -v heading="## $version" '
+            /^## / {
+              if (found) exit
+              found = ($0 == heading)
+              next
+            }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "No changelog notes for $version" >&2
+            exit 1
+          fi
+          gh release create "$TAG_NAME" --verify-tag --title "@gonos/sdk $version" --notes-file "$notes"

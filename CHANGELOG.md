@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2
+
+- Infer the default API host from the key prefix. Sandbox keys use
+  `sandbox-api.gonos.co` and live keys use `api.gonos.co`.
+- Export `EnvironmentMismatchError` for explicit cross-environment Gonos
+  host configuration. The SDK checks before sending a request.
+- Document ESM imports for QA scripts in a monorepo.
+
 ## 0.6.1
 
 - Fixed the API routes used by `webhooks.list()`, `webhooks.create()`, and

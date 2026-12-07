@@ -23,6 +23,23 @@ export class GonosError extends Error {
   }
 }
 
+/** The supplied key prefix disagrees with the selected Gonos API host. */
+export class EnvironmentMismatchError extends GonosError {
+  readonly expected_mode: "sandbox" | "live";
+
+  constructor(
+    readonly key_prefix: "gn_test_" | "gn_live_",
+    readonly configured_base_url: string,
+    readonly expected_base_url: string,
+  ) {
+    super(
+      `A ${key_prefix} key cannot target ${configured_base_url}. Use ${expected_base_url} or omit baseUrl.`,
+    );
+    this.name = "EnvironmentMismatchError";
+    this.expected_mode = key_prefix === "gn_test_" ? "sandbox" : "live";
+  }
+}
+
 /**
  * How to route an error, without maintaining your own code table.
  *

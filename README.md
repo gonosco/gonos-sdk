@@ -23,6 +23,37 @@ The package is **ESM-only** (`"type": "module"`) and requires Node ≥ 18.
 There is no CommonJS build — `require("@gonos/sdk")` is not supported. Use
 `import`, or a dynamic `await import("@gonos/sdk")` from a CJS file.
 
+### Loading from a Node script
+
+A `.mjs` script in the package that declares the SDK can use
+`import { GonosClient } from "@gonos/sdk"`. In a CommonJS `.cjs` script, use
+`await import("@gonos/sdk")` inside an async function.
+
+If a monorepo QA script lives outside the package that declares the SDK,
+resolve it from that workspace's `package.json` and load it as ESM:
+
+```js
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+
+// From scripts/qa/check-gonos.mjs:
+const workspace = createRequire(new URL("../../packages/provider-web/package.json", import.meta.url));
+const sdkUrl = pathToFileURL(workspace.resolve("@gonos/sdk")).href;
+const { GonosClient } = await import(sdkUrl);
+```
+
+### API environment
+
+A `gn_test_` key defaults to `https://sandbox-api.gonos.co`. A `gn_live_`
+key defaults to `https://api.gonos.co`. If an explicit `baseUrl` points to the
+other Gonos host, the constructor throws `EnvironmentMismatchError` before
+sending a request. You can still set a custom host for a proxy, staging, or
+local development.
+
+The prefix selects the host. Sandbox still has to recognize the key. To
+check what organization and scopes an issued key authenticates as, call
+`client.request({ path: "/api/v1/environment" })`.
+
 ### Deno and edge runtimes
 
 The client makes requests through `globalThis.fetch` and imports nothing
@@ -68,7 +99,6 @@ import { GonosClient, ApiError, RateLimitError } from "@gonos/sdk";
 
 const client = new GonosClient({
   apiKey: process.env.GONOS_API_KEY!,
-  // baseUrl: "https://api.gonos.co",  // default
 });
 
 try {
