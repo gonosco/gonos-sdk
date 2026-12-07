@@ -16,7 +16,7 @@ export class WebhooksResource extends BaseResource {
   create(params: WebhookEndpointCreateBody): Promise<WebhookEndpointResponse> {
     return this.request<WebhookEndpointResponse>({
       method: "POST",
-      path: "/webhooks/endpoints",
+      path: "/webhooks",
       body: params,
     });
   }
@@ -24,7 +24,7 @@ export class WebhooksResource extends BaseResource {
   async list(): Promise<WebhookEndpointResponse[]> {
     const data = await this.request<{ items?: WebhookEndpointResponse[] } | WebhookEndpointResponse[]>({
       method: "GET",
-      path: "/webhooks/endpoints",
+      path: "/webhooks",
     });
     if (Array.isArray(data)) return data;
     return data.items ?? [];
@@ -33,7 +33,7 @@ export class WebhooksResource extends BaseResource {
   delete(endpointId: string): Promise<void> {
     return this.request<void>({
       method: "DELETE",
-      path: `/webhooks/endpoints/${encodeURIComponent(endpointId)}`,
+      path: `/webhooks/${encodeURIComponent(endpointId)}`,
     });
   }
 

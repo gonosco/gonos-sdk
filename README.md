@@ -107,6 +107,31 @@ from your backend and open its `hosted_url` for that applicant. Each resume
 keeps the original session expiry. Generate one `idempotency_key` per reopen
 action and reuse it across retries. A new action replaces the previous link.
 
+## Test webhook delivery
+
+Use a sandbox API key issued in Sandbox with an endpoint registered in the
+same environment. List endpoints and deliveries with `webhooks:read`.
+Create, delete, ping, or verify an endpoint with `webhooks:write`. The
+operator console manages registrations through a separate sign-in.
+
+`client.webhooks.testPing(endpointId)` checks that the receiver returns 2xx.
+A receiver can acknowledge the ping before dispatching events:
+
+```typescript
+if (request.headers.get("X-Gonos-Ping") === "true") {
+  return new Response(null, { status: 204 });
+}
+```
+
+Keep that branch side-effect free. For all other requests, verify the raw
+body and Standard Webhooks headers before parsing or handling the event.
+For a signed `endpoint.verification_challenge`, read `data.challenge` and echo
+it in the `X-Gonos-Challenge` response header. In Sandbox, verify the endpoint
+and enable `deliver_in_sandbox` before running a real sandbox event. Confirm
+that the receiver verifies its signature and returns 2xx.
+
+See the [changelog](CHANGELOG.md) for SDK release notes.
+
 ## Typed request/response shapes
 
 Spec-accurate types for every operation, generated from the committed
