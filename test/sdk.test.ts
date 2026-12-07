@@ -768,6 +768,26 @@ describe("0.5.0 changes", () => {
 // TypeScript integrators can verify endpoints, replay failed deliveries,
 // and inspect the delivery log without dropping to raw HTTP.
 describe("0.5.3 webhook resource expansion (gonos#3130)", () => {
+  it("creates, lists, and deletes endpoints on the webhook collection", async () => {
+    const input = { url: "https://example.com/hooks", events: ["check.completed"] };
+    const endpoint = { id: "ep 1/x", ...input };
+    const { client, calls } = mockClient(({ method }) => {
+      if (method === "POST") return { status: 201, body: endpoint };
+      if (method === "DELETE") return { status: 204 };
+      return { status: 200, body: { items: [endpoint], total: 1 } };
+    });
+
+    expect(await client.webhooks.create(input)).toEqual(endpoint);
+    expect(await client.webhooks.list()).toEqual([endpoint]);
+    await client.webhooks.delete(endpoint.id);
+    expect(calls.map(({ method, url }) => [method, new URL(url).pathname])).toEqual([
+      ["POST", "/api/v1/webhooks"],
+      ["GET", "/api/v1/webhooks"],
+      ["DELETE", "/api/v1/webhooks/ep%201%2Fx"],
+    ]);
+    expect(calls[0]!.body).toEqual(input);
+  });
+
   it("webhooks.verify POSTs to /webhooks/{id}/verify with the encoded ID", async () => {
     const { client, calls } = mockClient(() => ({
       status: 200,
