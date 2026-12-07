@@ -24,7 +24,7 @@
  * raw requests.
  */
 
-export { GonosClient, type GonosClientOptions } from "./client.js";
+export { GonosClient, type GonosClientOptions, type GonosHealthResponse } from "./client.js";
 export * from "./errors.js";
 export * from "./models.js";
 // Typed request/response aliases generated from openapi.json — the
@@ -44,6 +44,7 @@ export {
 export {
   CandidatesResource,
   type CandidateCreateParams,
+  type CandidateListParams,
 } from "./resources/candidates.js";
 export { ChecksResource, type CheckCreateParams } from "./resources/checks.js";
 export { ConsentResource, type ConsentCreateParams } from "./resources/consent.js";

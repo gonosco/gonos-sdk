@@ -51,7 +51,9 @@ sending a request. You can still set a custom host for a proxy, staging, or
 local development.
 
 The prefix selects the host. Sandbox still has to recognize the key. To
-check what organization and scopes an issued key authenticates as, call
+verify credentials at startup, call `client.health()`. It returns the
+authenticated environment, organization ID, and elapsed time. A bad key
+raises the same typed error as any API call. To inspect granted scopes, call
 `client.request({ path: "/api/v1/environment" })`.
 
 ### Deno and edge runtimes
@@ -162,6 +164,25 @@ that the receiver verifies its signature and returns 2xx.
 
 See the [changelog](CHANGELOG.md) for SDK release notes.
 
+## Page through candidates
+
+```typescript
+for await (const candidate of client.candidates.stream({ per_page: 50 })) {
+  // Process one candidate at a time.
+}
+```
+
+`listAll()` collects the same results into an array. Both helpers accept the
+filters used by `list()` and follow the API's page and offset limits. Use
+filters or an export for deeper scans.
+
+For usage and analytics, use `usage.getSummary()`, `analytics.get_dashboard()`,
+and `analytics.get_timeseries()`. The older paths behind
+`usage.get_summary()`, `analytics.get_overview()`, and
+`analytics.get_check_volume()` are deprecated and supported only by custom
+deployments that implement them. See the method comments for the deprecated
+`billing.get_subscription()` and `disputes.add_evidence()` alternatives.
+
 ## Typed request/response shapes
 
 Spec-accurate types for every operation, generated from the committed
@@ -212,6 +233,11 @@ npm run generate   # writes src/api.ts (gitignored)
 ```
 
 ## Error handling
+
+A `RequestTimeoutError` means the configured deadline elapsed while sending
+the request or reading its body. A timeout can happen after the server has
+accepted a write. When retrying an idempotent operation, reuse the same
+idempotency key for that action.
 
 Every non-2xx response raises a typed error. See ``src/errors.ts`` for the
 full hierarchy — mirrors the Python SDK.

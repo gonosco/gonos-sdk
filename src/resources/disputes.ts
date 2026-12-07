@@ -44,6 +44,10 @@ export class DisputesResource extends BaseResource {
     });
   }
 
+  /**
+   * @deprecated Custom deployments only. On the public API, pass
+   * evidence_storage_keys to create() when filing a dispute.
+   */
   add_evidence(
     disputeId: string,
     params: { evidence_type: string; content: string },

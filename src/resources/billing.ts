@@ -20,6 +20,10 @@ export class BillingResource extends BaseResource {
     });
   }
 
+  /**
+   * @deprecated Custom deployments only. Use GET /api/v1/organization/settings
+   * for the subscription tier and usage.get_quota() for consumption.
+   */
   get_subscription(): Promise<Record<string, unknown>> {
     return this.request<Record<string, unknown>>({
       method: "GET",

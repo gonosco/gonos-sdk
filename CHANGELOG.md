@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Apply request deadlines through response body reads and expose `RequestTimeoutError`.
+- Preserve typed HTTP errors and correlation IDs when error payloads are missing or malformed.
+- Add authenticated `health()` and candidate `stream()` and `listAll()` helpers.
+- Use OpenAPI response types and document required scopes for webhook methods.
+- Add public analytics and usage methods and deprecate five methods tied to custom deployments.
+- Check SDK paths and methods against OpenAPI, maintain one schema refresh PR, and smoke-test the package on Node 18, Node 24, and Deno 2.
+
 ## 0.6.2
 
 - Infer the default API host from the key prefix. Sandbox keys use
