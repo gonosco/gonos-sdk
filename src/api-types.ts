@@ -63,6 +63,12 @@ export type DisputeResponse = Schemas["DisputeResponse"];
 export type WebhookEndpointCreateBody = Schemas["WebhookEndpointCreate"];
 export type WebhookEndpointResponse = Schemas["WebhookEndpointResponse"];
 export type WebhookEndpointCreateResponse = Schemas["WebhookEndpointCreateResponse"];
+export type WebhookEndpointUpdateBody = Schemas["WebhookEndpointUpdate"];
+export type WebhookEventPage = Schemas["PaginatedResponse_WebhookEventInfo_"];
+export type WebhookDeliveryPage = Schemas["PaginatedResponse_WebhookDeliveryListItem_"];
+export type WebhookDeliveryResponse = Schemas["WebhookDeliveryResponse"];
+export type WebhookVerifyResponse = Schemas["WebhookVerifyResponse"];
+export type WebhookTestResponse = Schemas["WebhookTestResponse"];
 
 /**
  * Every ``event_type`` value the API can emit on a webhook. Import into a

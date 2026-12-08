@@ -319,3 +319,11 @@ Every recent SDK release has come from exactly this kind of feedback —
 ## License
 
 MIT
+
+### Check webhook subscription coverage
+
+Use `client.webhooks.listEventTypes()` for the event catalog and
+`client.webhooks.listEndpointDeliveries(endpointId, filters)` for delivery history.
+`client.webhooks.update(endpointId, { events })` replaces the endpoint’s
+subscriptions, so include the existing events you want to keep. Run a synthetic
+sandbox flow and check the resulting delivery in addition to verifying the endpoint.
