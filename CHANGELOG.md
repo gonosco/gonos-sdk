@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.3
 
 - Document server-selected disclosures for hosted consent, expose the typed
   `DISCLOSURE_VERSION_UNKNOWN` error, and verify both in the packed SDK.
