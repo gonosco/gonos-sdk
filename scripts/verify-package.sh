@@ -121,7 +121,13 @@ node --input-type=module -e '
     EnvironmentMismatchError,
   );
   console.log("    import + sandbox routing + mismatch error OK");
-  const consent = { candidate_id: "candidate", check_id: "check", permissible_purpose: "employment" };
+  const consent = {
+    candidate_id: "candidate",
+    check_id: "check",
+    permissible_purpose: "employment",
+    disclosure_type: "standalone",
+    locale: "en",
+  };
   const session = await client.consent.create(consent);
   assert.equal(requestedUrl, "https://sandbox-api.gonos.co/api/v1/consent-sessions");
   assert.deepEqual(requestBody, consent);
@@ -152,7 +158,13 @@ TSCONFIG
 cat > probe.ts <<'PROBE'
 import { ErrorCode, GonosClient, type GonosErrorCode } from "@gonos/sdk";
 const client: GonosClient = new GonosClient({ apiKey: "gn_test_verify" });
-void client.consent.create({ candidate_id: "candidate", check_id: "check", permissible_purpose: "employment" });
+void client.consent.create({
+  candidate_id: "candidate",
+  check_id: "check",
+  permissible_purpose: "employment",
+  disclosure_type: "standalone",
+  locale: "en",
+});
 const code: GonosErrorCode = ErrorCode.DISCLOSURE_VERSION_UNKNOWN;
 void code;
 PROBE

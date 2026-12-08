@@ -137,6 +137,7 @@ const session = await client.consent.create({
   check_id: checkId,
   permissible_purpose: "employment",
   disclosure_type: "standalone",
+  locale: "en",
 });
 ```
 
