@@ -47403,6 +47403,7 @@
             "STANDALONE_DISCLOSURE_REQUIRED",
             "DISCLOSURE_VERSION_REQUIRED",
             "DISCLOSURE_VERSION_INVALID",
+            "DISCLOSURE_VERSION_UNKNOWN",
             "INVALID_DISCLOSURE_TYPE"
           ]
         },
@@ -47744,6 +47745,7 @@
           "422": [
             "VALIDATION_ERROR",
             "BULK_LIMIT_EXCEEDED",
+            "DISCLOSURE_VERSION_UNKNOWN",
             "RETURN_URL_NOT_ALLOWED",
             "RETURN_URL_NOT_VERIFIED"
           ]
@@ -73115,6 +73117,7 @@
             "INVALID_STATE_CODE",
             "DISCLOSURE_VERSION_REQUIRED",
             "DISCLOSURE_VERSION_INVALID",
+            "DISCLOSURE_VERSION_UNKNOWN",
             "PACKAGE_PURPOSE_MISMATCH",
             "CANDIDATE_ADDRESS_REQUIRED_FOR_EMPLOYMENT"
           ]
@@ -92162,6 +92165,7 @@
             "STANDALONE_DISCLOSURE_REQUIRED",
             "DISCLOSURE_VERSION_REQUIRED",
             "DISCLOSURE_VERSION_INVALID",
+            "DISCLOSURE_VERSION_UNKNOWN",
             "INVALID_DISCLOSURE_TYPE"
           ]
         },
@@ -92503,6 +92507,7 @@
           "422": [
             "VALIDATION_ERROR",
             "BULK_LIMIT_EXCEEDED",
+            "DISCLOSURE_VERSION_UNKNOWN",
             "RETURN_URL_NOT_ALLOWED",
             "RETURN_URL_NOT_VERIFIED"
           ]
@@ -119043,6 +119048,7 @@
             "INVALID_STATE_CODE",
             "DISCLOSURE_VERSION_REQUIRED",
             "DISCLOSURE_VERSION_INVALID",
+            "DISCLOSURE_VERSION_UNKNOWN",
             "PACKAGE_PURPOSE_MISMATCH",
             "CANDIDATE_ADDRESS_REQUIRED_FOR_EMPLOYMENT"
           ]

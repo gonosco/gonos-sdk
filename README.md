@@ -127,6 +127,24 @@ try {
 }
 ```
 
+## Create hosted consent
+
+Omit `disclosure_version` so Gonos selects and records the current disclosure.
+
+```ts
+const session = await client.consent.create({
+  candidate_id: candidateId,
+  check_id: checkId,
+  permissible_purpose: "employment",
+  disclosure_type: "standalone",
+  locale: "en",
+});
+```
+
+Pass `disclosure_version` only to pin a registered document. The API rejects an
+unknown pin with HTTP 422 and `ErrorCode.DISCLOSURE_VERSION_UNKNOWN` before issuing
+a signing link. The response contains the version selected for that session.
+
 ## Resume hosted consent
 
 Store the session ID in your backend against the applicant. Call
