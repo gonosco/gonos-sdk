@@ -23,6 +23,7 @@ export type ConsentCreateParams = ConsentSessionCreateBody & {
 };
 
 export class ConsentResource extends BaseResource {
+  /** Gonos selects the current disclosure when `disclosure_version` is omitted. */
   create(
     params: ConsentSessionCreateBody & { idempotency_key?: string },
   ): Promise<ConsentSessionResponse> {

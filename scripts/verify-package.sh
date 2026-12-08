@@ -87,7 +87,9 @@ node --input-type=module -e '
   import {
     ApiError,
     EnvironmentMismatchError,
+    ErrorCode,
     GonosClient,
+    ValidationError,
     verifyWebhookSignature,
   } from "@gonos/sdk";
   for (const [name, v] of Object.entries({ GonosClient, verifyWebhookSignature, ApiError, EnvironmentMismatchError })) {
@@ -97,10 +99,18 @@ node --input-type=module -e '
     }
   }
   let requestedUrl;
+  let requestBody;
   const client = new GonosClient({
     apiKey: "gn_test_verify",
-    fetchImpl: async (url) => {
+    fetchImpl: async (url, init) => {
       requestedUrl = url;
+      if (init?.method === "POST") {
+        requestBody = JSON.parse(init.body);
+        if (requestBody.disclosure_version === "v999.0") {
+          return Response.json({ error_code: "DISCLOSURE_VERSION_UNKNOWN" }, { status: 422 });
+        }
+        return Response.json({ disclosure_version: "v2.0" }, { status: 201 });
+      }
       return new Response(null, { status: 204 });
     },
   });
@@ -111,6 +121,18 @@ node --input-type=module -e '
     EnvironmentMismatchError,
   );
   console.log("    import + sandbox routing + mismatch error OK");
+  const consent = { candidate_id: "candidate", check_id: "check", permissible_purpose: "employment" };
+  const session = await client.consent.create(consent);
+  assert.equal(requestedUrl, "https://sandbox-api.gonos.co/api/v1/consent-sessions");
+  assert.deepEqual(requestBody, consent);
+  assert.equal(session.disclosure_version, "v2.0");
+  await assert.rejects(
+    () => client.consent.create({ ...consent, disclosure_version: "v999.0" }),
+    (error) => error instanceof ValidationError &&
+      error.error_code === ErrorCode.DISCLOSURE_VERSION_UNKNOWN,
+  );
+  assert.equal(requestBody.disclosure_version, "v999.0");
+  console.log("    server-selected disclosure + typed unknown-version error OK");
 '
 
 echo "==> Checking the published types resolve"
@@ -128,9 +150,11 @@ cat > tsconfig.json <<'TSCONFIG'
 }
 TSCONFIG
 cat > probe.ts <<'PROBE'
-import { GonosClient } from "@gonos/sdk";
+import { ErrorCode, GonosClient, type GonosErrorCode } from "@gonos/sdk";
 const client: GonosClient = new GonosClient({ apiKey: "gn_test_verify" });
-void client;
+void client.consent.create({ candidate_id: "candidate", check_id: "check", permissible_purpose: "employment" });
+const code: GonosErrorCode = ErrorCode.DISCLOSURE_VERSION_UNKNOWN;
+void code;
 PROBE
 # Resolved under NodeNext rather than the package's own "Bundler" setting:
 # consumers get NodeNext, and it is stricter about exports-map correctness.
