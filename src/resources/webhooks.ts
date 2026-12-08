@@ -1,7 +1,13 @@
 import { BaseResource } from "./base.js";
 import type {
+  WebhookDeliveryPage,
+  WebhookDeliveryResponse,
   WebhookEndpointCreateBody,
   WebhookEndpointResponse,
+  WebhookEndpointUpdateBody,
+  WebhookEventPage,
+  WebhookTestResponse,
+  WebhookVerifyResponse,
 } from "../api-types.js";
 
 /** Filters accepted by ``webhooks.listDeliveries``. */
@@ -37,13 +43,23 @@ export class WebhooksResource extends BaseResource {
     });
   }
 
-  // -------------------------------------------------------------------- //
-  // Added to mirror gonos#3070 which shipped the same five methods on the
-  // Python SDK. Backend routes have always been available; only the SDK
-  // surface was missing. Return opaque ``Record<string, unknown>`` for
-  // the same reason the Python SDK uses ``dict[str, Any]`` — typed
-  // responses can land alongside the typed-error-code work.
-  // -------------------------------------------------------------------- //
+  /** Read the webhook event catalog and its supported payload fields. */
+  listEventTypes(params: { page?: number; per_page?: number } = {}): Promise<WebhookEventPage> {
+    return this.request<WebhookEventPage>({
+      method: "GET",
+      path: "/webhooks/events",
+      query: params,
+    });
+  }
+
+  /** Update an endpoint. Passing events replaces its subscription list. */
+  update(endpointId: string, params: WebhookEndpointUpdateBody): Promise<WebhookEndpointResponse> {
+    return this.request<WebhookEndpointResponse>({
+      method: "PATCH",
+      path: `/webhooks/${encodeURIComponent(endpointId)}`,
+      body: params,
+    });
+  }
 
   /**
    * Challenge the endpoint to prove it wants Gonos traffic.
@@ -58,8 +74,8 @@ export class WebhooksResource extends BaseResource {
    * ``X-Gonos-Ping: true``, which receivers may 2xx without reading, so
    * it proves reachability only.
    */
-  verify(endpointId: string): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>({
+  verify(endpointId: string): Promise<WebhookVerifyResponse> {
+    return this.request<WebhookVerifyResponse>({
       method: "POST",
       path: `/webhooks/${encodeURIComponent(endpointId)}/verify`,
     });
@@ -78,8 +94,8 @@ export class WebhooksResource extends BaseResource {
    * can prove reachability before enabling), so the two methods differ
    * on this guard.
    */
-  testPing(endpointId: string): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>({
+  testPing(endpointId: string): Promise<WebhookTestResponse> {
+    return this.request<WebhookTestResponse>({
       method: "POST",
       path: `/webhooks/${encodeURIComponent(endpointId)}/test`,
     });
@@ -93,16 +109,28 @@ export class WebhooksResource extends BaseResource {
    * (``"check.completed"``, ``"consent_session.completed"``, etc.).
    * Omit a filter to include every value.
    */
-  listDeliveries(params?: WebhookDeliveriesListParams): Promise<Record<string, unknown>> {
+  listDeliveries(params?: WebhookDeliveriesListParams): Promise<WebhookDeliveryPage> {
     const query: Record<string, string | number | boolean | undefined> = {};
     if (params?.event_type !== undefined) query.event_type = params.event_type;
     if (params?.status !== undefined) query.status = params.status;
     if (params?.page !== undefined) query.page = params.page;
     if (params?.per_page !== undefined) query.per_page = params.per_page;
-    return this.request<Record<string, unknown>>({
+    return this.request<WebhookDeliveryPage>({
       method: "GET",
       path: "/webhooks/deliveries",
       query: Object.keys(query).length ? query : undefined,
+    });
+  }
+
+  /** List deliveries for one endpoint with the same filters as listDeliveries. */
+  listEndpointDeliveries(
+    endpointId: string,
+    params?: WebhookDeliveriesListParams,
+  ): Promise<WebhookDeliveryPage> {
+    return this.request<WebhookDeliveryPage>({
+      method: "GET",
+      path: `/webhooks/${encodeURIComponent(endpointId)}/deliveries`,
+      query: params ? { ...params } : undefined,
     });
   }
 
@@ -117,8 +145,8 @@ export class WebhooksResource extends BaseResource {
    * gonos ADR 0120. Prior retry attempts overwrite the row rather than
    * accumulating, so this is the current state, not a full history.
    */
-  getDelivery(deliveryId: string): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>({
+  getDelivery(deliveryId: string): Promise<WebhookDeliveryResponse> {
+    return this.request<WebhookDeliveryResponse>({
       method: "GET",
       path: `/webhooks/deliveries/${encodeURIComponent(deliveryId)}`,
     });

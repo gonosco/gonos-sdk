@@ -935,3 +935,16 @@ describe("0.5.3 webhook resource expansion (gonos#3130)", () => {
     );
   });
 });
+
+it("discovers webhook events and reads or updates one endpoint", async () => {
+  const { client, calls } = mockClient(() => ({ status: 200, body: { items: [] } }));
+  await client.webhooks.listEventTypes({ page: 2 });
+  await client.webhooks.update("ep /one", { events: ["consent_session.completed"] });
+  await client.webhooks.listEndpointDeliveries("ep /one", { event_type: "check.failed", status: "failed" });
+  expect(calls.map(({ url, method }) => [method, new URL(url).pathname, new URL(url).search])).toEqual([
+    ["GET", "/api/v1/webhooks/events", "?page=2"],
+    ["PATCH", "/api/v1/webhooks/ep%20%2Fone", ""],
+    ["GET", "/api/v1/webhooks/ep%20%2Fone/deliveries", "?event_type=check.failed&status=failed"],
+  ]);
+  expect(calls[1]!.body).toEqual({ events: ["consent_session.completed"] });
+});
