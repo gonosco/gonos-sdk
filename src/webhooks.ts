@@ -88,3 +88,50 @@ export function verifyWebhookSignature(opts: VerifyWebhookOptions): VerifyWebhoo
     throw e;
   }
 }
+
+/** Schema-v1 notification. Reconcile with the scoped GET before using a result. */
+export interface IdentitySandboxLifecycleEvent {
+  event_id: string;
+  event_type: "identity.sandbox.lifecycle";
+  schema_version: 1;
+  organization_id: string;
+  verification_id: string;
+  attempt_id: string;
+  revision: number;
+  lifecycle: string;
+  status: string;
+  occurred_at: string;
+  synthetic: true;
+  environment: "sandbox";
+}
+
+/** Verify the raw body and return a synthetic lifecycle notification. */
+export function verifyIdentitySandboxWebhook(
+  options: VerifyWebhookOptions,
+): IdentitySandboxLifecycleEvent | null {
+  if (!verifyWebhookSignature(options).verified) return null;
+  try {
+    const value = JSON.parse(options.payload.toString()) as IdentitySandboxLifecycleEvent | null;
+    const id = Object.entries(options.headers).find(([name]) => name.toLowerCase() === "webhook-id")?.[1];
+    if (
+      value?.event_type !== "identity.sandbox.lifecycle" ||
+      value.schema_version !== 1 ||
+      value.synthetic !== true ||
+      value.environment !== "sandbox" ||
+      typeof value.event_id !== "string" ||
+      value.event_id !== id ||
+      !Number.isSafeInteger(value.revision) ||
+      value.revision < 0 ||
+      ![value.organization_id, value.verification_id, value.attempt_id].every(
+        (field) => typeof field === "string" && field.length > 0,
+      ) ||
+      typeof value.lifecycle !== "string" ||
+      typeof value.status !== "string" ||
+      typeof value.occurred_at !== "string" ||
+      !Number.isFinite(Date.parse(value.occurred_at))
+    ) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}

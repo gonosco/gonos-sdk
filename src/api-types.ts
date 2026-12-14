@@ -173,3 +173,11 @@ export type ResponseBody<
       : never
     : never
   : never;
+
+// Identity sandbox
+export type IdentitySandboxCreateRequest = Schemas["IdentitySandboxCreateRequest"];
+export type IdentitySandboxCreatedResponse = Schemas["IdentitySandboxCreatedResponse"];
+export type IdentitySandboxStatusResponse = Schemas["IdentitySandboxStatusResponse"];
+export type IdentitySandboxHandoffResponse = Schemas["IdentitySandboxHandoffResponse"];
+export type IdentitySandboxHandoffRedeemedResponse = Schemas["IdentitySandboxHandoffRedeemedResponse"];
+export type IdentitySandboxReturnURLChallengeResponse = Schemas["IdentitySandboxReturnURLChallengeResponse"];
