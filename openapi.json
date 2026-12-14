@@ -18463,6 +18463,589 @@
         "title": "IdentityLockoutSnapshotPage",
         "type": "object"
       },
+      "IdentitySandboxActionResponse": {
+        "properties": {
+          "environment": {
+            "const": "sandbox",
+            "default": "sandbox",
+            "title": "Environment",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "replacement_attempt_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Attempt Id",
+            "x-added-in": "2026-12-07"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer",
+            "x-added-in": "2026-12-07"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "x-added-in": "2026-12-07"
+          },
+          "synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic",
+            "type": "boolean",
+            "x-added-in": "2026-12-07"
+          },
+          "verification_id": {
+            "format": "uuid",
+            "title": "Verification Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "verification_id",
+          "status",
+          "revision"
+        ],
+        "title": "IdentitySandboxActionResponse",
+        "type": "object"
+      },
+      "IdentitySandboxCancelAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "cancel",
+            "title": "Action",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "action",
+          "subject_id"
+        ],
+        "title": "IdentitySandboxCancelAction",
+        "type": "object"
+      },
+      "IdentitySandboxCaptureAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "capture",
+            "title": "Action",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "expected_revision": {
+            "maximum": 2147483646.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "subject_id",
+          "attempt_id",
+          "expected_revision",
+          "action"
+        ],
+        "title": "IdentitySandboxCaptureAction",
+        "type": "object"
+      },
+      "IdentitySandboxConsentAction": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged": {
+            "title": "Acknowledged",
+            "type": "boolean",
+            "x-added-in": "2026-12-07"
+          },
+          "action": {
+            "const": "acknowledge",
+            "title": "Action",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "expected_revision": {
+            "maximum": 2147483646.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer",
+            "x-added-in": "2026-12-07"
+          },
+          "notice_version": {
+            "const": "synthetic-notice-v1",
+            "title": "Notice Version",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "subject_id",
+          "attempt_id",
+          "expected_revision",
+          "action",
+          "acknowledged",
+          "notice_version"
+        ],
+        "title": "IdentitySandboxConsentAction",
+        "type": "object"
+      },
+      "IdentitySandboxCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "description": "UUIDv7 creation key, valid for 24 hours with 60 seconds of future clock skew.",
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "IdentitySandboxCreateRequest",
+        "type": "object"
+      },
+      "IdentitySandboxCreatedResponse": {
+        "properties": {
+          "environment": {
+            "const": "sandbox",
+            "default": "sandbox",
+            "title": "Environment",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "initial_attempt_id": {
+            "format": "uuid",
+            "title": "Initial Attempt Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic",
+            "type": "boolean",
+            "x-added-in": "2026-12-07"
+          },
+          "verification_id": {
+            "format": "uuid",
+            "title": "Verification Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "verification_id",
+          "subject_id",
+          "initial_attempt_id",
+          "expires_at"
+        ],
+        "title": "IdentitySandboxCreatedResponse",
+        "type": "object"
+      },
+      "IdentitySandboxHandoffRedeemRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "format": "password",
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true,
+            "x-added-in": "2026-12-08"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "IdentitySandboxHandoffRedeemRequest",
+        "type": "object"
+      },
+      "IdentitySandboxHandoffRedeemedResponse": {
+        "properties": {
+          "environment": {
+            "const": "sandbox",
+            "default": "sandbox",
+            "title": "Environment",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          },
+          "return_url": {
+            "title": "Return Url",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          },
+          "synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic",
+            "type": "boolean",
+            "x-added-in": "2026-12-08"
+          },
+          "verification_id": {
+            "format": "uuid",
+            "title": "Verification Id",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          }
+        },
+        "required": [
+          "verification_id",
+          "return_url"
+        ],
+        "title": "IdentitySandboxHandoffRedeemedResponse",
+        "type": "object"
+      },
+      "IdentitySandboxHandoffResponse": {
+        "properties": {
+          "environment": {
+            "const": "sandbox",
+            "default": "sandbox",
+            "title": "Environment",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          },
+          "hosted_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sandbox browser link when a hosted origin is configured. Treat as a secret.",
+            "title": "Hosted Url",
+            "x-added-in": "2026-12-13"
+          },
+          "synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic",
+            "type": "boolean",
+            "x-added-in": "2026-12-08"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          },
+          "verification_id": {
+            "format": "uuid",
+            "title": "Verification Id",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          }
+        },
+        "required": [
+          "verification_id",
+          "token",
+          "expires_at"
+        ],
+        "title": "IdentitySandboxHandoffResponse",
+        "type": "object"
+      },
+      "IdentitySandboxResultAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "simulate_result",
+            "title": "Action",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "expected_revision": {
+            "maximum": 2147483646.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer",
+            "x-added-in": "2026-12-07"
+          },
+          "scenario": {
+            "enum": [
+              "pass",
+              "retry",
+              "review"
+            ],
+            "title": "Scenario",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "subject_id",
+          "attempt_id",
+          "expected_revision",
+          "action",
+          "scenario"
+        ],
+        "title": "IdentitySandboxResultAction",
+        "type": "object"
+      },
+      "IdentitySandboxRetryAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "retry",
+            "title": "Action",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "expected_revision": {
+            "maximum": 2147483646.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "subject_id",
+          "attempt_id",
+          "expected_revision",
+          "action"
+        ],
+        "title": "IdentitySandboxRetryAction",
+        "type": "object"
+      },
+      "IdentitySandboxReturnURLChallengeResponse": {
+        "properties": {
+          "challenge": {
+            "title": "Challenge",
+            "type": "string",
+            "x-added-in": "2026-12-14"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string",
+            "x-added-in": "2026-12-14"
+          },
+          "proof_url": {
+            "title": "Proof Url",
+            "type": "string",
+            "x-added-in": "2026-12-14"
+          }
+        },
+        "required": [
+          "proof_url",
+          "challenge",
+          "expires_at"
+        ],
+        "title": "IdentitySandboxReturnURLChallengeResponse",
+        "type": "object"
+      },
+      "IdentitySandboxReturnURLRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "return_url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Return Url",
+            "type": "string",
+            "x-added-in": "2026-12-08"
+          }
+        },
+        "required": [
+          "return_url"
+        ],
+        "title": "IdentitySandboxReturnURLRequest",
+        "type": "object"
+      },
+      "IdentitySandboxStatusResponse": {
+        "properties": {
+          "active_attempt_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Attempt Id",
+            "x-added-in": "2026-12-07"
+          },
+          "environment": {
+            "const": "sandbox",
+            "default": "sandbox",
+            "title": "Environment",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer",
+            "x-added-in": "2026-12-07"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic",
+            "type": "boolean",
+            "x-added-in": "2026-12-07"
+          },
+          "verification_id": {
+            "format": "uuid",
+            "title": "Verification Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "verification_id",
+          "subject_id",
+          "active_attempt_id",
+          "status",
+          "revision",
+          "expires_at"
+        ],
+        "title": "IdentitySandboxStatusResponse",
+        "type": "object"
+      },
+      "IdentitySandboxWebhookEnrollmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean",
+            "x-added-in": "2026-12-13"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "IdentitySandboxWebhookEnrollmentRequest",
+        "type": "object"
+      },
+      "IdentitySandboxWithdrawAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "withdraw",
+            "title": "Action",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "subject_id",
+          "attempt_id",
+          "action"
+        ],
+        "title": "IdentitySandboxWithdrawAction",
+        "type": "object"
+      },
       "IdentityTheftBlockActivatedPayload": {
         "description": "Fired when an identity-theft block is activated on disputed items.\n\nSole dispatcher: ``services/identity_theft_service.py::activate_block``\n(``api/v1/admin/identity_theft_blocks.py`` writes an audit-log row for\nthe same moment but does NOT dispatch a webhook \u2014 the admin file\nentry in the registry's ``dispatch_sites`` was a same-namespace\nfalse positive, corrected in #1042).\n\nHistorically the allowlist admitted a ``police_report_id`` field that\nno dispatcher ever populated \u2014 a dead promise from the same shape\n#1030 fixed for ``adverse_action.required``'s ``waiting_period_days``\nand #993 for ``adverse_action.completed``'s ``platform_decision``.\nDropped here.",
         "properties": {
@@ -29080,6 +29663,20 @@
         ],
         "title": "SsoTestResult",
         "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "requires_action",
+          "processing",
+          "needs_review",
+          "verified",
+          "unable_to_verify",
+          "cancelled",
+          "expired",
+          "revoked"
+        ],
+        "title": "Status",
+        "type": "string"
       },
       "StatusResponse": {
         "description": "Generic status response for operations that don't return a resource.",
@@ -72065,6 +72662,1304 @@
         },
         "x-required-scopes": [],
         "x-stability": "experimental"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications": {
+      "post": {
+        "description": "Create or replay a synthetic verification; no real identity proof.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "create_identity_sandbox_api_v1_sandbox_identity_verifications_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create or replay a synthetic identity verification",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications/return-url": {
+      "put": {
+        "description": "Store the exact destination after checking tenant domain proof.\n\nA matching pending HTTPS challenge renews the same URL for seven days and\npreserves the registration and outstanding handoffs. A failed check\nreturns 409 and leaves the existing proof on its original expiry.\n\n**Required scope:** `identity_sandbox:exercise` and `domains:write`",
+        "operationId": "register_identity_sandbox_return_url_api_v1_sandbox_identity_verifications_return_url_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxReturnURLRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Register a verified HTTPS return URL for Identity sandbox handoffs",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise",
+          "domains:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications/return-url/challenge": {
+      "post": {
+        "description": "Serve the exact challenge as text/plain at proof_url, then PUT the return URL.\n\nIssue a new challenge for the same exact URL before its HTTPS proof expires.\nThe current proof and active handoffs remain usable during renewal. A new\nchallenge is valid for 24 hours.",
+        "operationId": "create_identity_sandbox_return_url_challenge_api_v1_sandbox_identity_verifications_return_url_challenge_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxReturnURLRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxReturnURLChallengeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Issue an HTTPS ownership challenge for an exact Identity sandbox return URL",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise",
+          "domains:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications/webhook-endpoints/{endpoint_id}": {
+      "put": {
+        "description": "Opt an active, verified HTTPS endpoint into future synthetic events.\n\n**Required scopes:** `identity_sandbox:exercise` and `webhooks:write`",
+        "operationId": "update_identity_sandbox_webhook_enrollment_api_v1_sandbox_identity_verifications_webhook_endpoints__endpoint_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "endpoint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Endpoint Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxWebhookEnrollmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set Identity sandbox lifecycle delivery enrollment",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise",
+          "webhooks:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications/{verification_id}": {
+      "get": {
+        "description": "Read the current tenant's synthetic verification snapshot.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "read_identity_sandbox_api_v1_sandbox_identity_verifications__verification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read synthetic identity verification status",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications/{verification_id}/actions": {
+      "post": {
+        "description": "Exercise a closed synthetic lifecycle action.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "act_on_identity_sandbox_api_v1_sandbox_identity_verifications__verification_id__actions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "acknowledge": "#/components/schemas/IdentitySandboxConsentAction",
+                    "cancel": "#/components/schemas/IdentitySandboxCancelAction",
+                    "capture": "#/components/schemas/IdentitySandboxCaptureAction",
+                    "retry": "#/components/schemas/IdentitySandboxRetryAction",
+                    "simulate_result": "#/components/schemas/IdentitySandboxResultAction",
+                    "withdraw": "#/components/schemas/IdentitySandboxWithdrawAction"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxConsentAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxCaptureAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxResultAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxRetryAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxWithdrawAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxCancelAction"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Exercise a synthetic identity lifecycle action",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications/{verification_id}/handoffs": {
+      "post": {
+        "description": "Issue a single-use grant and replace the verification\u2019s previous grant.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "issue_identity_sandbox_handoff_api_v1_sandbox_identity_verifications__verification_id__handoffs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxHandoffResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Issue a short-lived synthetic identity handoff grant",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v1/sandbox/identity-verifications/{verification_id}/handoffs/redeem": {
+      "post": {
+        "description": "Consume the grant within the authenticated tenant and return its destination.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "redeem_identity_sandbox_handoff_api_v1_sandbox_identity_verifications__verification_id__handoffs_redeem_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxHandoffRedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxHandoffRedeemedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Consume a synthetic handoff grant from an authenticated sandbox server",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
       }
     },
     "/api/v1/sandbox/status": {
