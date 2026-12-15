@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- Added the typed Identity sandbox client for verification creation, hosted handoff, authoritative status, and callback and webhook setup.
+- Added an exact-origin helper for hosted handoffs and signature verification for synthetic Identity lifecycle notifications.
+- Added typed webhook catalog and endpoint subscription operations.
+
 ## 0.6.3
 
 - Document server-selected disclosures for hosted consent, expose the typed
