@@ -42,3 +42,14 @@ jobs:
         env:
           SDK_VERIFY_DENO: ${{ matrix.node == '24' }}
         run: bash scripts/verify-package.sh
+
+      # Separate shipped dependency risk from build/test supply-chain risk.
+      # Run once per matrix, after package verification; neither audit is
+      # informational-only. A failed advisory or registry lookup is not green.
+      - name: Audit runtime dependencies
+        if: ${{ !cancelled() && matrix.node == '24' }}
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit all dependencies (including development)
+        if: ${{ !cancelled() && matrix.node == '24' }}
+        run: npm audit --audit-level=high
