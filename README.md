@@ -20,6 +20,8 @@ npm install @gonos/sdk
 ```
 
 The package is **ESM-only** (`"type": "module"`) and requires Node ≥ 18.
+Contributors use Node 24 to build and run the development test suite; CI
+separately verifies the installable package on Node 18, Node 24, and Deno.
 There is no CommonJS build — `require("@gonos/sdk")` is not supported. Use
 `import`, or a dynamic `await import("@gonos/sdk")` from a CJS file.
 

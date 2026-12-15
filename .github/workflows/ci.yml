@@ -12,6 +12,7 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: ["18", "24"]
     steps:
@@ -19,7 +20,9 @@ jobs:
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: ${{ matrix.node }}
+          # Build/test tooling requires Node 24. Consumer verification below
+          # still exercises the published package on each supported runtime.
+          node-version: "24"
 
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
         if: matrix.node == '24'
@@ -33,7 +36,14 @@ jobs:
         run: npm run build
 
       - name: Test
+        if: matrix.node == '24'
         run: npm test
+
+      - name: Select Node 18 for the consumer probe
+        if: matrix.node == '18'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "18"
 
       - name: Verify the tarball a consumer would install
         # Pack + install into a scratch dir + import by package name. Catches
@@ -42,3 +52,13 @@ jobs:
         env:
           SDK_VERIFY_DENO: ${{ matrix.node == '24' }}
         run: bash scripts/verify-package.sh
+
+      # Separate shipped dependency risk from build/test supply-chain risk.
+      # Both gates fail on high/critical findings or a registry/audit failure.
+      - name: Audit runtime dependencies
+        if: ${{ !cancelled() && matrix.node == '24' }}
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit all dependencies (including development)
+        if: ${{ !cancelled() && matrix.node == '24' }}
+        run: npm audit --audit-level=high
