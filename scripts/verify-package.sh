@@ -172,6 +172,16 @@ void client.consent.create({
 });
 const code: GonosErrorCode = ErrorCode.DISCLOSURE_VERSION_UNKNOWN;
 void code;
+// These are compile-only synthetic fixtures, not authorized check requests.
+void client.checks.getCertification("employment").then(c => c.text);
+void client.checks.create({
+  candidate_id: "candidate", permissible_purpose: "employment",
+  purpose_certification: true, certification_text_hash: "synthetic-hash",
+});
+// @ts-expect-error Purpose and certification cannot be inferred.
+void client.checks.create({ candidate_id: "candidate" });
+// @ts-expect-error Employment requires recorded certification evidence.
+void client.checks.create({ candidate_id: "candidate", permissible_purpose: "employment", purpose_certification: true });
 type Schemas = components["schemas"];
 const adjudications = { items: [], total: 0 } satisfies Schemas["AdjudicationDecisionListResponse"];
 const purposes = { items: [], total: 0, total_checks: 0 } satisfies Schemas["PurposeBreakdownResponse"];

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Breaking:** require an explicit permissible purpose and affirmative
+  certification when creating checks; require the canonical certification hash
+  for employment. Add `checks.getCertification()` and document the separate
+  applicant consent and authoritative submission flow. Do not publish without
+  migration and compliance review.
+
 - Harden credential-bearing request destination and header validation; prevent
   redirects and accidental key inspection. Require HTTPS except loopback.
 - Fail closed on invalid webhook signing secrets and ambiguous headers; support

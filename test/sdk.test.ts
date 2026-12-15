@@ -6,6 +6,7 @@ import {
   BadGatewayError,
   EnvironmentMismatchError,
   GonosClient,
+  type CheckCreateParams,
   NotFoundError,
   RateLimitError,
   RequestTimeoutError,
@@ -48,6 +49,13 @@ function mockClient(responder: (call: RecordedCall) => MockResponse) {
   });
   return { client, calls };
 }
+
+// Synthetic fixture representing a prior explicit certification, not a real approval.
+const CERTIFIED_EMPLOYMENT = {
+  permissible_purpose: "employment",
+  purpose_certification: true,
+  certification_text_hash: "sha256:" + "a".repeat(64),
+} as const;
 
 describe("GonosClient transport", () => {
   it.each(["before headers", "during the body"])("enforces the deadline %s", async (phase) => {
@@ -209,6 +217,40 @@ describe("integration helpers", () => {
   });
 });
 
+describe("explicit check certification", () => {
+  it("retrieves canonical text without creating or certifying an order", async () => {
+    const body = { purpose: "employment", text: "Synthetic fixture text", hash: CERTIFIED_EMPLOYMENT.certification_text_hash, accepted_hashes: [CERTIFIED_EMPLOYMENT.certification_text_hash] };
+    const { client, calls } = mockClient(() => ({ status: 200, body }));
+    expect(await client.checks.getCertification("employment")).toEqual(body);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "GET", url: "https://api.example.com/api/v1/certifications/employment" });
+    expect(calls[0]?.body).toBeUndefined();
+  });
+
+  it.each([
+    { candidate_id: "cand_fixture" },
+    { candidate_id: "cand_fixture", permissible_purpose: "employment", certification_text_hash: CERTIFIED_EMPLOYMENT.certification_text_hash },
+    { candidate_id: "cand_fixture", permissible_purpose: "employment", purpose_certification: false, certification_text_hash: CERTIFIED_EMPLOYMENT.certification_text_hash },
+    { candidate_id: "cand_fixture", permissible_purpose: "employment", purpose_certification: true },
+    { candidate_id: "cand_fixture", permissible_purpose: "employment", purpose_certification: true, certification_text_hash: " " },
+    { candidate_id: "cand_fixture", permissible_purpose: "tenant_screening" },
+  ])("rejects missing or unconfirmed certification without sending a request (%#)", input => {
+    const { client, calls } = mockClient(() => ({ status: 201, body: {} }));
+    expect(() => client.checks.create(input as CheckCreateParams)).toThrow();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("allows an explicit non-employment purpose and does not synthesize an employment hash", async () => {
+    const { client, calls } = mockClient(() => ({ status: 201, body: { id: "check_fixture" } }));
+    await client.checks.create({
+      candidate_id: "cand_fixture", permissible_purpose: "tenant_screening", purpose_certification: true,
+    });
+    expect(calls[0]?.body).toEqual({
+      candidate_id: "cand_fixture", package: "standard", permissible_purpose: "tenant_screening", purpose_certification: true,
+    });
+  });
+});
+
 describe("GonosClient resources", () => {
   it("candidates.create POSTs to /api/v1/candidates with the API key", async () => {
     const { client, calls } = mockClient(() => ({
@@ -287,7 +329,7 @@ describe("GonosClient resources", () => {
       },
     }));
 
-    await client.checks.create({ candidate_id: "cand_1", idempotency_key: "key-123" });
+    await client.checks.create({ ...CERTIFIED_EMPLOYMENT, candidate_id: "cand_1", idempotency_key: "key-123" });
 
     expect(calls[0]!.url).toBe("https://api.example.com/api/v1/checks");
     expect(calls[0]!.headers["idempotency-key"]).toBe("key-123");
@@ -459,6 +501,7 @@ describe("#733 blocker fixes", () => {
     it("forwards certification_text_hash in the body when supplied", async () => {
       const { client, calls } = mockClient(() => ({ status: 201, body: { id: "chk_1" } }));
       await client.checks.create({
+        ...CERTIFIED_EMPLOYMENT,
         candidate_id: "cand_1",
         certification_text_hash: "sha256:" + "a".repeat(64),
       });
@@ -470,7 +513,7 @@ describe("#733 blocker fixes", () => {
     it("folds disposition into X-Gonos-Test-Disposition when the key is sandbox", async () => {
       const { client, calls } = mockClient(() => ({ status: 201, body: { id: "chk_1" } }));
       // mockClient uses ``gn_test_abc`` — a sandbox key, so disposition is accepted.
-      await client.checks.create({ candidate_id: "cand_1", disposition: "clear" });
+      await client.checks.create({ ...CERTIFIED_EMPLOYMENT, candidate_id: "cand_1", disposition: "clear" });
       expect(calls[0].headers["x-gonos-test-disposition"]).toBe("clear");
     });
 
@@ -480,7 +523,7 @@ describe("#733 blocker fixes", () => {
         baseUrl: "https://api.example.com",
       });
       expect(() =>
-        client.checks.create({ candidate_id: "cand_1", disposition: "hit" }),
+        client.checks.create({ ...CERTIFIED_EMPLOYMENT, candidate_id: "cand_1", disposition: "hit" }),
       ).toThrow(/sandbox-only/);
     });
   });
@@ -839,6 +882,7 @@ describe("0.6.0 resource-body migration (#654 + #754)", () => {
         body: { id: "chk_2" },
       }));
       await client.checks.create({
+        ...CERTIFIED_EMPLOYMENT,
         candidate_id: "cand_1",
         salary_amount: "75000",
         salary_currency: "USD",
@@ -851,17 +895,16 @@ describe("0.6.0 resource-body migration (#654 + #754)", () => {
       });
     });
 
-    it("explicit undefined on a defaulted field falls back to the SDK default", async () => {
+    it("explicit undefined package retains its SDK default without inferring purpose", async () => {
       // Callers frequently build the params object conditionally
       // (``{ candidate_id, package: maybePkg ?? undefined }``). Spreading
       // over defaults would otherwise leak ``package: undefined`` into the
       // body and the server would 422 on the required field.
       const { client, calls } = mockClient(() => ({ status: 201, body: { id: "chk_3" } }));
       await client.checks.create({
+        ...CERTIFIED_EMPLOYMENT,
         candidate_id: "cand_1",
         package: undefined,
-        permissible_purpose: undefined,
-        purpose_certification: undefined,
       });
       expect(calls[0]!.body).toMatchObject({
         package: "standard",
@@ -898,7 +941,7 @@ describe("0.5.0 changes", () => {
       baseUrl: "https://api.example.com",
     });
     try {
-      client.checks.create({ candidate_id: "cand_1", disposition: "hit" });
+      client.checks.create({ ...CERTIFIED_EMPLOYMENT, candidate_id: "cand_1", disposition: "hit" });
       throw new Error("expected sync throw");
     } catch (err) {
       expect((err as Error).message).toContain(

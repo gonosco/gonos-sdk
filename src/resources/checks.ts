@@ -2,35 +2,20 @@
 // `BaseResource.request`, not written into each path here.
 import { BaseResource } from "./base.js";
 import { GonosError } from "../errors.js";
-import type { CheckCreateBody, CheckResponse } from "../api-types.js";
+import type { CheckCreateBody, CheckResponse, ResponseBody } from "../api-types.js";
 import type { Paginated } from "../models.js";
 
-/**
- * Params for ``client.checks.create()`` — spec body + SDK-side ergonomics.
- *
- * The three fields the spec marks as required (``package``,
- * ``permissible_purpose``, ``purpose_certification``) are made optional
- * here because the SDK applies opinionated defaults: ``"standard"`` /
- * ``"employment"`` / ``true``. Every other field flows through as-is,
- * including ones the spec added after this file was hand-written
- * (``salary_amount``, ``salary_currency``, ``insurance_subtype``) — those
- * were previously silently dropped.
- *
- * SDK-only knobs (never sent as body fields):
- *
- * - ``idempotency_key`` → ``Idempotency-Key`` header.
- * - ``disposition`` → sandbox-only ``X-Gonos-Test-Disposition`` header;
- *   throws ``GonosError`` synchronously on a live (``gn_live_*``) key
- *   so the caller sees the failure at the call site rather than as a
- *   rejected promise.
+/** Client parameters preserve the generated API body, except package may
+ * default to standard. Purpose and the requesting party's certification
+ * must be provided explicitly; employment also requires the canonical
+ * certification hash. Never derive an affirmation from a fetched hash.
  */
 export type CheckCreateParams = Omit<
   CheckCreateBody,
-  "package" | "permissible_purpose" | "purpose_certification"
-> &
-  Partial<
-    Pick<CheckCreateBody, "package" | "permissible_purpose" | "purpose_certification">
-  > & {
+  "package" | "purpose_certification" | "permissible_purpose" | "certification_text_hash"
+> & {
+    package?: CheckCreateBody["package"];
+    purpose_certification: true;
     /** Set to make creation idempotent (sent as the ``Idempotency-Key`` header). */
     idempotency_key?: string;
     /**
@@ -44,34 +29,31 @@ export type CheckCreateParams = Omit<
      * the same output vocabulary in sandbox and prod:
      *
      *     await client.candidates.create({ first_name: "Test", last_name: "SANDBOXCLEAR" });
-     *     await client.checks.create({ candidate_id, permissible_purpose: "employment" });
+     *     // Use create() only after the requesting party has certified the purpose.
      *     // → check.disposition = "clear" in the webhook, same as prod
      *
-     * Supported ``SANDBOX*`` last-name suffixes:
-     * ``SANDBOXCLEAR`` | ``SANDBOXCONSIDER`` | ``SANDBOXREVIEW`` |
-     * ``SANDBOXERROR`` | ``SANDBOXTIMEOUT``.
+     * See the OpenAPI CandidateCreate fixture catalog for current sandbox names.
      *
      * This param will be removed in the 1.0 release. On a sandbox
      * (``gn_test_*``) key the header still ships; on a live (``gn_live_*``)
      * key the SDK still throws ``GonosError`` as before.
      */
     disposition?: "clear" | "hit" | "multi_hit" | "disputed" | "error" | "timeout";
-  };
+  } & (
+    | { permissible_purpose: "employment"; certification_text_hash: string }
+    | { permissible_purpose: Exclude<CheckCreateBody["permissible_purpose"], "employment">; certification_text_hash?: string | null }
+  );
 
 export class ChecksResource extends BaseResource {
+  /** Read the canonical certification text and hash to present to the authorized requesting party.
+   * Fetching this text is not itself a certification. Store the affirmative decision separately.
+   */
+  getCertification(purpose: CheckCreateBody["permissible_purpose"]): Promise<ResponseBody<"/api/v1/certifications/{purpose}", "get">> {
+    return this.request({ method: "GET", path: `/certifications/${encodeURIComponent(purpose)}` });
+  }
+
   create(params: CheckCreateParams): Promise<CheckResponse> {
-    const {
-      idempotency_key,
-      disposition,
-      // Extract defaulted fields with destructuring defaults so that
-      // an explicit ``undefined`` from the caller (a common pattern
-      // when building kwargs conditionally) still yields the SDK
-      // default rather than a spread-over ``undefined`` in the body.
-      package: pkg = "standard",
-      permissible_purpose = "employment",
-      purpose_certification = true,
-      ...rest
-    } = params;
+    const { idempotency_key, disposition, package: pkg = "standard", ...bodyFields } = params;
 
     if (disposition !== undefined && !this.client.isSandboxKey) {
       // Fail fast client-side. The server would also 403 this, but a
@@ -84,17 +66,20 @@ export class ChecksResource extends BaseResource {
       );
     }
 
-    // Forward every spec field the caller supplied so ones added after
-    // the hand-written type froze (``salary_amount``, ``insurance_subtype``,
-    // etc.) reach the server instead of being silently dropped by a
-    // whitelist. The three SDK-defaulted fields come from destructuring
-    // above so undefined-safety is preserved.
-    const body = {
-      ...rest,
-      package: pkg,
-      permissible_purpose,
-      purpose_certification,
-    } as CheckCreateBody;
+    // These are the requesting party's attestations, not inferred defaults.
+    // The backend remains authoritative for purpose, entitlement and hash validity.
+    if (typeof params.permissible_purpose !== "string" || !params.permissible_purpose.trim()) {
+      throw new GonosError("An explicit permissible_purpose is required to create a check.");
+    }
+    if (params.purpose_certification !== true) {
+      throw new GonosError("The requesting party must explicitly certify the permissible purpose before creating a check.");
+    }
+    if (params.permissible_purpose === "employment" &&
+        (typeof params.certification_text_hash !== "string" || !params.certification_text_hash.trim())) {
+      throw new GonosError("Employment checks require certification_text_hash from the canonical text after the authorized requesting party has certified it. Use checks.getCertification() to retrieve the text.");
+    }
+
+    const body: CheckCreateBody = { ...bodyFields, package: pkg };
 
     const headers: Record<string, string> = {};
     if (idempotency_key) headers["Idempotency-Key"] = idempotency_key;

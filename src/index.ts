@@ -12,11 +12,10 @@
  *     last_name: "Doe",
  *     email: "jane@example.com",
  *   });
- *   const check = await client.checks.create({
- *     candidate_id: candidate.id,
- *     package: "standard",
- *     permissible_purpose: "employment",
- *   });
+ *   // Retrieve and present checks.getCertification("employment") to the
+ *   // authorized requesting party. After recording their actual affirmation,
+ *   // use their recorded certification hash. See the README for consent.
+ *   // Never submit a check before the required consent is signed.
  *
  * For endpoints not yet wrapped by a resource, use the low-level
  * `client.request(...)`. Optionally run `npm run generate` to emit
