@@ -194,11 +194,12 @@ describe("integration helpers", () => {
   it("uses the public analytics and usage routes and preserves an empty summary", async () => {
     const { client, calls } = mockClient(({ url }) => ({
       status: 200,
-      body: new URL(url).pathname === "/api/v1/usage/summary" ? null : { data: [] },
+      body: new URL(url).pathname === "/api/v1/usage/summary" ? null : { items: [], total: 0 },
     }));
 
     await client.analytics.get_dashboard();
-    await client.analytics.get_timeseries({ from_date: "2026-01-01", to_date: "2026-01-31" });
+    expect(await client.analytics.get_timeseries({ from_date: "2026-01-01", to_date: "2026-01-31" }))
+      .toEqual({ items: [], total: 0 });
     expect(await client.usage.getSummary({ billing_period: "2026-01" })).toBeNull();
     expect(calls.map(({ url }) => url)).toEqual([
       "https://api.example.com/api/v1/analytics/dashboard",

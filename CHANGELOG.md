@@ -9,6 +9,13 @@
 - Add public analytics and usage methods and deprecate five methods tied to custom deployments.
 - Check SDK paths and methods against OpenAPI, maintain one schema refresh PR, and smoke-test the package on Node 18, Node 24, and Deno 2.
 
+- **Breaking generated type changes:** synchronize the public OpenAPI contract;
+  bounded analytics, adjudication and sandbox webhook lists now use `items`
+  and `total`, with `total_checks` for the purpose breakdown aggregate.
+  The removed v2 webhook-domain alias has a canonical v2 verified-domains
+  endpoint. See the README migration table. Require a compatibility-aware
+  versioned release before publishing; this change does not publish the SDK.
+
 ## 0.7.0
 
 - Added the typed Identity sandbox client for verification creation, hosted handoff, authoritative status, and callback and webhook setup.

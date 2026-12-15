@@ -165,17 +165,27 @@
         "type": "object"
       },
       "AdjudicationDecisionListResponse": {
-        "description": "All decisions recorded against a check (one per report version).",
+        "description": "All decisions recorded against a check (one per report version).\n\nADR 0174: bounded by report versions per check, so the response carries\n{items, total} with no pagination cursors. Was `{data: [...]}` until\n2026-12-09.",
         "properties": {
-          "data": {
+          "items": {
             "items": {
               "$ref": "#/components/schemas/AdjudicationDecisionResponse"
             },
-            "title": "Data",
+            "title": "Items",
             "type": "array",
-            "x-added-in": "2026-06-11"
+            "x-added-in": "2026-12-09"
+          },
+          "total": {
+            "description": "Number of items in this response (equals len(items))",
+            "title": "Total",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
           }
         },
+        "required": [
+          "items",
+          "total"
+        ],
         "title": "AdjudicationDecisionListResponse",
         "type": "object"
       },
@@ -4026,7 +4036,7 @@
             "x-added-in": "2026-02-07"
           },
           "last_name": {
-            "description": "Legal last name. In sandbox mode, special ``SANDBOX*`` values deterministically select an integration-test scenario across every downstream data source (see ``x-sandbox-scenarios``). Any other value defaults to the CLEAR scenario (no records).",
+            "description": "Legal last name. In sandbox mode, special ``SANDBOX*`` values deterministically select an integration-test scenario for Gonos fixture sources (see ``x-sandbox-scenarios``). Any other value defaults to the CLEAR scenario (no records).",
             "examples": [
               "Doe"
             ],
@@ -4036,12 +4046,19 @@
             "type": "string",
             "x-added-in": "2026-02-07",
             "x-sandbox-scenarios": {
+              "SANDBOXAGEDDISMISSAL": "An old dismissal and a separate recent conviction",
               "SANDBOXCLEAR": "No records \u2014 clean report",
+              "SANDBOXDELAY": "Stays processing until released, then runs clear fixtures",
               "SANDBOXDISPUTED": "Records in the manual-review confidence band",
+              "SANDBOXERASEDCASE": "An expunged case and a separate recent conviction",
               "SANDBOXERROR": "Simulates a downstream provider error",
+              "SANDBOXFEDERALUNAVAILABLE": "Federal search fails while the other sources finish",
               "SANDBOXHIT": "1-2 realistic records",
+              "SANDBOXIDENTITYREVIEW": "Cross-script name match held for identity review",
               "SANDBOXMULTI": "3+ records requiring adjudication",
-              "SANDBOXTIMEOUT": "Simulates a downstream provider timeout"
+              "SANDBOXSTATEDISMISSAL": "A recent dismissal and a separate recent conviction",
+              "SANDBOXTIMEOUT": "Simulates a downstream provider timeout",
+              "SANDBOXWRONGPERSON": "Same name with a different date of birth and SSN last four"
             }
           },
           "middle_name": {
@@ -4343,6 +4360,7 @@
               }
             ],
             "description": "Date of birth (YYYY-MM-DD). None when not collected or redacted from non-detail responses.",
+            "format": "date",
             "title": "Date Of Birth",
             "x-added-in": "2026-02-07"
           },
@@ -4873,6 +4891,7 @@
               }
             ],
             "description": "Date of birth (YYYY-MM-DD). None when not collected or redacted from non-detail responses.",
+            "format": "date",
             "title": "Date Of Birth",
             "x-added-in": "2026-02-07"
           },
@@ -5932,7 +5951,7 @@
             "x-added-in": "2026-11-10"
           },
           "package": {
-            "description": "Check package slug. Built-in tiers: basic (SSN trace, sex offender registry, OFAC, federal criminal via InformData Fed+, national criminal database), standard (adds OIG exclusion list), complete (adds state criminal and county criminal). The pre-2026-10-21 names essential, nonprofit, staffing, healthcare, small_business, transportation, tenant and financial_services are accepted as aliases for a tier. Custom packages are created by CRA operations for enterprise customers.",
+            "description": "Check package slug. Built-in tiers: basic (SSN trace, sex offender registry, OFAC, federal criminal via InformData Fed+, national criminal database), standard (adds OIG exclusion list), complete (adds state criminal and county criminal). Custom packages are created by CRA operations for enterprise customers.",
             "examples": [
               "standard"
             ],
@@ -7937,6 +7956,7 @@
               }
             ],
             "description": "Date of birth (YYYY-MM-DD). Provide when the candidate's identity operands are not yet on file \u2014 the CRA writes it to the candidate row so \u00a71681h(a)(1) verification can succeed. (#1488)",
+            "format": "date",
             "title": "Date Of Birth",
             "x-added-in": "2026-09-11"
           },
@@ -10056,6 +10076,31 @@
           "outcome"
         ],
         "title": "ConsumerReinvestigationArtifact",
+        "type": "object"
+      },
+      "ConsumerReinvestigationListResponse": {
+        "description": "Consumer-facing list of re-check artifacts per dispute.\n\nADR 0174: resource-bounded (one artifact per disputed item, items\nare capped by the dispute's own item set), so the response carries\n`{items, total}` with no pagination cursors. Was a bare\n`list[ConsumerReinvestigationArtifact]` until 2026-12-09.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConsumerReinvestigationArtifact"
+            },
+            "title": "Items",
+            "type": "array",
+            "x-added-in": "2026-12-09"
+          },
+          "total": {
+            "description": "Number of items in this response (equals len(items))",
+            "title": "Total",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ConsumerReinvestigationListResponse",
         "type": "object"
       },
       "ConsumerReportResponse": {
@@ -14943,6 +14988,50 @@
         "x-audience": "partner",
         "x-stability": "stable"
       },
+      "ErrorCatalogEntry": {
+        "description": "One row of the error-code catalog.",
+        "properties": {
+          "description": {
+            "description": "Human-readable description of the error.",
+            "title": "Description",
+            "type": "string",
+            "x-added-in": "2026-12-07"
+          },
+          "http_status": {
+            "description": "HTTP status code this error is paired with.",
+            "maximum": 599.0,
+            "minimum": 400.0,
+            "title": "Http Status",
+            "type": "integer",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "description",
+          "http_status"
+        ],
+        "title": "ErrorCatalogEntry",
+        "type": "object"
+      },
+      "ErrorCatalogResponse": {
+        "description": "Programmatic discovery surface for every error_code the API can raise.",
+        "properties": {
+          "error_codes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ErrorCatalogEntry"
+            },
+            "description": "Map of error_code string to its description + HTTP status. Codes are stable; new codes may be added over time, but existing codes do not change status or semantics without a deprecation note.",
+            "title": "Error Codes",
+            "type": "object",
+            "x-added-in": "2026-12-07"
+          }
+        },
+        "required": [
+          "error_codes"
+        ],
+        "title": "ErrorCatalogResponse",
+        "type": "object"
+      },
       "ErrorResponse": {
         "description": "Standard error response body returned for all 4xx/5xx responses.\n\nR69-H8: `detail` is always a human-readable string. Field-level validation\nerrors (from RequestValidationError) are returned in a separate `errors` key\nto keep the type consistent for SDK generation.\n\n**Two error identifiers, two distinct contracts (M-8 audit fix):**\n\nThe response carries both ``error`` and ``error_code`` because they serve\ndifferent consumers and have different stability guarantees:\n\n* ``error`` \u2014 **always present** on every 4xx/5xx response. Lower-case\n  ``snake_case`` slug derived from the HTTP failure class\n  (``\"not_found\"``, ``\"validation_error\"``, ``\"authentication_failed\"``,\n  ``\"rate_limit_exceeded\"``, ``\"internal_error\"``, \u2026). Stable across\n  releases. Safe for log indexing, dashboards, and generic client\n  branching (``if body[\"error\"] == \"not_found\": ...``).\n\n* ``error_code`` \u2014 **domain-specific UPPER_SNAKE constant** raised by a\n  specific business rule (``CONSENT_REQUIRED``,\n  ``SECURITY_FREEZE_ACTIVE``, ``DPPA_PURPOSE_REQUIRED``, \u2026). Always\n  present on 4xx (and 503) responses, but **may be ``null`` on raw 500\n  errors** because unhandled exceptions don't carry a domain code.\n  Use this for programmatic handling of specific business outcomes.\n\nRule of thumb: branch on ``error`` for transport-level failures\n(retry, refresh auth, 404 vs 422); branch on ``error_code`` for\nbusiness-rule failures that need a remediation flow.\n\n**Guaranteed fields per HTTP status:**\n\n=====  ===========  ======  ==========  ======  ==============\nStatus error        detail  error_code  errors  fix_suggestion\n=====  ===========  ======  ==========  ======  ==============\n400    always       always  always      yes*    sometimes\n401    always       always  always      no      always\n403    always       always  always      no      always\n404    always       always  always      no      always\n409    always       always  always      no      sometimes\n412    always       always  always      no      sometimes\n422    always       always  always      yes     sometimes\n429    always       always  always      no      always\n500    always       generic no          no      no\n503    always       always  always      no      always\n=====  ===========  ======  ==========  ======  ==============\n\n(*) ``errors`` on 400/422 contains field-level validation detail.\n\nThe full set of ``error_code`` values is large and grows with each new\nbusiness rule, so it is not duplicated here (a hand-maintained list\nrots). The canonical, always-current catalog is served by\n``GET /api/v1/errors`` \u2014 fetch it for the complete enumeration plus\nper-code descriptions and remediation hints.",
         "properties": {
@@ -16472,6 +16561,7 @@
                 "type": "null"
               }
             ],
+            "format": "date",
             "title": "Date Of Birth",
             "x-added-in": "2026-03-18"
           },
@@ -17910,6 +18000,7 @@
             "examples": [
               "1985-03-02"
             ],
+            "format": "date",
             "title": "Date Of Birth",
             "x-added-in": "2026-10-14"
           },
@@ -20214,6 +20305,19 @@
             "title": "Status",
             "type": "string",
             "x-added-in": "2026-03-16"
+          },
+          "stripe_invoice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stripe invoice ID for Stripe-managed collection",
+            "title": "Stripe Invoice Id",
+            "x-added-in": "2026-12-10"
           },
           "stripe_payment_intent_id": {
             "anyOf": [
@@ -23850,7 +23954,7 @@
             "x-added-in": "2026-11-05"
           },
           "slug": {
-            "description": "Canonical slug used in ``POST /checks``'s ``package`` field. Aliases (``essential``, ``staffing``, etc.) resolve to one of these and are accepted but not advertised here.",
+            "description": "Canonical slug used in ``POST /checks``'s ``package`` field.",
             "title": "Slug",
             "type": "string",
             "x-added-in": "2026-11-05"
@@ -26172,6 +26276,32 @@
           }
         ],
         "properties": {
+          "bank_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last four digits of the bank account",
+            "title": "Bank Last4",
+            "x-added-in": "2026-12-10"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Financial institution holding the bank account",
+            "title": "Bank Name",
+            "x-added-in": "2026-12-10"
+          },
           "card_brand": {
             "anyOf": [
               {
@@ -26553,6 +26683,102 @@
         "title": "ProductionAccessRequestResponse",
         "type": "object"
       },
+      "ProductionReadinessResponse": {
+        "description": "Activation checklist shared by the customer and operator consoles.",
+        "properties": {
+          "billing_customer_on_file": {
+            "title": "Billing Customer On File",
+            "type": "boolean",
+            "x-added-in": "2026-12-09"
+          },
+          "billing_payment_method_status": {
+            "default": "missing",
+            "description": "Stripe verification status for a saved live payment method",
+            "enum": [
+              "missing",
+              "test_mode",
+              "unavailable",
+              "verified"
+            ],
+            "title": "Billing Payment Method Status",
+            "type": "string",
+            "x-added-in": "2026-12-10"
+          },
+          "completed_sandbox_checks": {
+            "minimum": 0.0,
+            "title": "Completed Sandbox Checks",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
+          },
+          "furnisher_agreement_signed": {
+            "title": "Furnisher Agreement Signed",
+            "type": "boolean",
+            "x-added-in": "2026-12-09"
+          },
+          "production_approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Production Approved At",
+            "x-added-in": "2026-12-09"
+          },
+          "purpose_certified": {
+            "title": "Purpose Certified",
+            "type": "boolean",
+            "x-added-in": "2026-12-09"
+          },
+          "ready": {
+            "description": "True when no activation requirements are unmet",
+            "title": "Ready",
+            "type": "boolean",
+            "x-added-in": "2026-12-09"
+          },
+          "required_sandbox_checks": {
+            "minimum": 0.0,
+            "title": "Required Sandbox Checks",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
+          },
+          "sandbox_verification_status": {
+            "default": "local",
+            "description": "Source and availability of sandbox completion evidence",
+            "enum": [
+              "local",
+              "verified",
+              "unavailable"
+            ],
+            "title": "Sandbox Verification Status",
+            "type": "string",
+            "x-added-in": "2026-12-09"
+          },
+          "unmet": {
+            "description": "Unmet activation requirements",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmet",
+            "type": "array",
+            "x-added-in": "2026-12-09"
+          }
+        },
+        "required": [
+          "production_approved_at",
+          "ready",
+          "furnisher_agreement_signed",
+          "purpose_certified",
+          "billing_customer_on_file",
+          "completed_sandbox_checks",
+          "required_sandbox_checks"
+        ],
+        "title": "ProductionReadinessResponse",
+        "type": "object"
+      },
       "PurgeStatusResponse": {
         "description": "R93-H2: Typed response for data purge status endpoint.",
         "properties": {
@@ -26620,26 +26846,33 @@
         "type": "object"
       },
       "PurposeBreakdownResponse": {
-        "description": "Check counts grouped by permissible purpose.",
+        "description": "Check counts grouped by permissible purpose.\n\nADR 0175: joins the BoundedListResponse shape. `items` is one entry\nper distinct permissible_purpose; `total` is the count of distinct\npurpose rows (inherited from the base, equals `len(items)`);\n`total_checks` is the aggregate check count across the breakdown \u2014\nrenamed from the previous `total` which had the same aggregate\nsemantic. Was `{data: [...], total: sum(counts)}` until 2026-12-09.",
         "properties": {
-          "data": {
-            "description": "Breakdown by permissible purpose",
+          "items": {
             "items": {
               "$ref": "#/components/schemas/PurposeBreakdownItem"
             },
-            "title": "Data",
+            "title": "Items",
             "type": "array",
-            "x-added-in": "2026-03-18"
+            "x-added-in": "2026-12-09"
           },
           "total": {
-            "description": "Total checks across all purposes",
+            "description": "Number of items in this response (equals len(items))",
             "title": "Total",
             "type": "integer",
-            "x-added-in": "2026-03-18"
+            "x-added-in": "2026-12-09"
+          },
+          "total_checks": {
+            "description": "Total checks across all purposes (sum of items[*].count)",
+            "title": "Total Checks",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
           }
         },
         "required": [
-          "total"
+          "items",
+          "total",
+          "total_checks"
         ],
         "title": "PurposeBreakdownResponse",
         "type": "object"
@@ -27829,6 +28062,29 @@
         "title": "RuleCondition",
         "type": "object"
       },
+      "SandboxCheckReleaseResponse": {
+        "description": "Current state of a released synthetic check.",
+        "properties": {
+          "check_id": {
+            "description": "Identifier of the synthetic check",
+            "format": "uuid",
+            "title": "Check Id",
+            "type": "string",
+            "x-added-in": "2026-12-09"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CheckStatus",
+            "description": "Current lifecycle status of the synthetic check",
+            "x-added-in": "2026-12-09"
+          }
+        },
+        "required": [
+          "check_id",
+          "status"
+        ],
+        "title": "SandboxCheckReleaseResponse",
+        "type": "object"
+      },
       "SandboxStatusResponse": {
         "description": "Whether sandbox mode is enabled for this deployment.",
         "properties": {
@@ -28150,10 +28406,9 @@
         "type": "object"
       },
       "SandboxWebhookListResponse": {
-        "description": "Paginated list of captured sandbox webhooks.",
+        "description": "Captured sandbox webhooks \u2014 a ring buffer capped at 50 per endpoint.\n\nADR 0174: resource-bounded collection (hard cap at\n`_MAX_CAPTURES_PER_ENDPOINT = 50` in `api/v1/sandbox.py`), so the\nresponse carries `{items, total}` with no pagination cursors. The\nprevious docstring read \"Paginated list\" and the field read `count`;\nrenamed to `total` on 2026-12-09 for consistency with\n`BoundedListResponse[T]`.",
         "examples": [
           {
-            "count": 1,
             "items": [
               {
                 "captured_at": "2026-03-17T12:00:00+00:00",
@@ -28166,29 +28421,29 @@
                   "status": "completed"
                 }
               }
-            ]
+            ],
+            "total": 1
           }
         ],
         "properties": {
-          "count": {
-            "description": "Number of items returned",
-            "title": "Count",
-            "type": "integer",
-            "x-added-in": "2026-03-17"
-          },
           "items": {
-            "description": "Captured webhook payloads",
             "items": {
               "$ref": "#/components/schemas/SandboxWebhookCapture"
             },
             "title": "Items",
             "type": "array",
-            "x-added-in": "2026-03-17"
+            "x-added-in": "2026-12-09"
+          },
+          "total": {
+            "description": "Number of items in this response (equals len(items))",
+            "title": "Total",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
           }
         },
         "required": [
           "items",
-          "count"
+          "total"
         ],
         "title": "SandboxWebhookListResponse",
         "type": "object"
@@ -28349,6 +28604,7 @@
               }
             ],
             "description": "ISO 8601 date, YYYY-MM-DD.",
+            "format": "date",
             "title": "Date Of Birth",
             "x-added-in": "2026-08-07"
           },
@@ -28871,6 +29127,13 @@
       "SetupIntentResponse": {
         "description": "Stripe SetupIntent for adding a payment method.",
         "properties": {
+          "autopay_available": {
+            "default": false,
+            "description": "The organization can authorize automatic payments",
+            "title": "Autopay Available",
+            "type": "boolean",
+            "x-added-in": "2026-12-10"
+          },
           "client_secret": {
             "description": "Client secret for Stripe.js",
             "title": "Client Secret",
@@ -29975,18 +30238,27 @@
         "type": "object"
       },
       "TimeseriesResponse": {
-        "description": "Daily timeseries of checks, disputes, and adverse actions.",
+        "description": "Daily timeseries of checks, disputes, and adverse actions.\n\nADR 0174: bounded by the date range (365-day cap), so the response\ncarries {items, total} with no pagination cursors. Was\n`{data: [...]}` until 2026-12-09.",
         "properties": {
-          "data": {
-            "description": "Daily data points",
+          "items": {
             "items": {
               "$ref": "#/components/schemas/TimeseriesPoint"
             },
-            "title": "Data",
+            "title": "Items",
             "type": "array",
-            "x-added-in": "2026-04-02"
+            "x-added-in": "2026-12-09"
+          },
+          "total": {
+            "description": "Number of items in this response (equals len(items))",
+            "title": "Total",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
           }
         },
+        "required": [
+          "items",
+          "total"
+        ],
         "title": "TimeseriesResponse",
         "type": "object"
       },
@@ -30084,19 +30356,26 @@
         "type": "object"
       },
       "TrendsResponse": {
-        "description": "Check volume trends over time.",
+        "description": "Check volume trends over time.\n\nADR 0174: bounded by the `months` query (`le=24`), so the response\ncarries {items, total} with no pagination cursors. Was\n`{data: [...]}` until 2026-12-09.",
         "properties": {
-          "data": {
+          "items": {
             "items": {
               "$ref": "#/components/schemas/TrendDataPoint"
             },
-            "title": "Data",
+            "title": "Items",
             "type": "array",
-            "x-added-in": "2026-03-16"
+            "x-added-in": "2026-12-09"
+          },
+          "total": {
+            "description": "Number of items in this response (equals len(items))",
+            "title": "Total",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
           }
         },
         "required": [
-          "data"
+          "items",
+          "total"
         ],
         "title": "TrendsResponse",
         "type": "object"
@@ -30915,6 +31194,31 @@
         "title": "VerifiedDomainCreate",
         "type": "object"
       },
+      "VerifiedDomainListResponse": {
+        "description": "List of destination domains an organization has proven it controls.\n\nADR 0174: resource-bounded collection (domains-per-org cardinality\nis low by resource semantics; no bulk-add path), so the response\ncarries `{items, total}` with no pagination cursors. Was a bare\n`list[VerifiedDomainResponse]` until 2026-12-09.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/gonos__schemas__verified_domain__VerifiedDomainResponse"
+            },
+            "title": "Items",
+            "type": "array",
+            "x-added-in": "2026-12-09"
+          },
+          "total": {
+            "description": "Number of items in this response (equals len(items))",
+            "title": "Total",
+            "type": "integer",
+            "x-added-in": "2026-12-09"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "VerifiedDomainListResponse",
+        "type": "object"
+      },
       "VersionResponse": {
         "description": "Metadata about the running service.",
         "examples": [
@@ -31315,6 +31619,13 @@
             "type": "array",
             "x-added-in": "2026-02-07"
           },
+          "subscribes_to_all": {
+            "default": false,
+            "description": "Wildcard subscription. When true this endpoint receives every event in WebhookEventType, including events added later. Pass ``events: []`` alongside \u2014 the API rejects the combination of ``subscribes_to_all: true`` with a non-empty ``events`` list.",
+            "title": "Subscribes To All",
+            "type": "boolean",
+            "x-added-in": "2026-12-10"
+          },
           "url": {
             "description": "HTTPS URL to receive webhook POST requests",
             "examples": [
@@ -31390,6 +31701,13 @@
             "title": "Secret",
             "type": "string",
             "x-added-in": "2026-02-07"
+          },
+          "subscribes_to_all": {
+            "default": false,
+            "description": "Wildcard subscription. True means this endpoint receives every event in WebhookEventType, including events added to the registry after creation.",
+            "title": "Subscribes To All",
+            "type": "boolean",
+            "x-added-in": "2026-12-10"
           },
           "updated_at": {
             "format": "date-time",
@@ -31491,6 +31809,13 @@
             "title": "Organization Id",
             "type": "string",
             "x-added-in": "2026-02-07"
+          },
+          "subscribes_to_all": {
+            "default": false,
+            "description": "Wildcard subscription. True means this endpoint receives every event in WebhookEventType, including events added after the subscription was created.",
+            "title": "Subscribes To All",
+            "type": "boolean",
+            "x-added-in": "2026-12-10"
           },
           "updated_at": {
             "format": "date-time",
@@ -31612,6 +31937,19 @@
             "description": "Enable or disable the endpoint",
             "title": "Is Active",
             "x-added-in": "2026-02-07"
+          },
+          "subscribes_to_all": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Flip wildcard subscription on or off. True receives every event in WebhookEventType; False restores specific-list semantics. Rejected alongside a non-empty events list \u2014 pass events: [] in the same request to clear.",
+            "title": "Subscribes To All",
+            "x-added-in": "2026-12-10"
           },
           "url": {
             "anyOf": [
@@ -32705,7 +33043,7 @@
                 "type": "null"
               }
             ],
-            "description": "For `webhook_echo`, the exact URL the proof covered. Null for host-scoped methods, which prove the whole domain.",
+            "description": "Exact URL covered by a webhook echo or Identity sandbox HTTPS proof. Null for host-scoped methods.",
             "title": "Source Url",
             "x-added-in": "2026-08-08"
           },
@@ -32716,7 +33054,7 @@
             "x-added-in": "2026-08-08"
           },
           "verification_method": {
-            "description": "How control was proven. `dns_txt` and `well_known` prove the **host**. `webhook_echo` proves a single URL (see `source_url`) and does NOT authorize a `return_url` anywhere on the host.",
+            "description": "How control was proven. `dns_txt` and `well_known` prove the **host**. `webhook_echo` proves a single URL (see `source_url`) and does NOT authorize a `return_url` anywhere on the host. `identity_sandbox_https` authorizes the exact sandbox callback in `source_url`.",
             "title": "Verification Method",
             "type": "string",
             "x-added-in": "2026-08-08"
@@ -32803,6 +33141,26 @@
         ],
         "title": "VerifiedDomainResponse",
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "description": "Partner API key. Issued via the admin portal or ``mint_beta_org`` for beta integrators. Required on ``/api/v1/*`` partner routes. See ``docs/API_KEYS_AND_AUTH.md``.",
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      },
+      "BearerAuth": {
+        "bearerFormat": "JWT",
+        "description": "JWT issued by POST /auth/login or the hosted-login flow. Required on consumer portal, CRA-staff, and org-admin portal routes.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "PlatformApiKeyAuth": {
+        "description": "Platform-staff API key for CRA operator surface. Gates admin/internal operations; never issued to integrators.",
+        "in": "header",
+        "name": "X-Platform-API-Key",
+        "type": "apiKey"
       }
     }
   },
@@ -33856,16 +34214,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -34381,16 +34729,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -34577,16 +34915,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -34772,16 +35100,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -35172,16 +35490,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -35720,16 +36028,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -40787,16 +41085,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for safe-retry dedup. Critical here to prevent double-charging when the client retries on a network blip after the PaymentIntent has already been created.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -40839,6 +41127,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -40910,6 +41208,9 @@
           ],
           "404": [
             "NOT_FOUND"
+          ],
+          "409": [
+            "STRIPE_MANAGED_INVOICE"
           ],
           "422": [
             "VALIDATION_ERROR",
@@ -41893,16 +42194,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -43082,7 +43373,7 @@
     },
     "/api/v1/catalog/packages": {
       "get": {
-        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``, ``availability``,\n  ``turnaround_hours``, ``pass_through_fees``,\n  ``included_compliance``) \u2014 the product shape, not the economics.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. Aliases (``essential``, ``staffing``, etc.) are\naccepted by ``POST /checks`` but not advertised here \u2014 they're\nback-compat, not products. ``sandbox_demo`` is an operator-only probe\npath and never surfaces.",
+        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``, ``availability``,\n  ``turnaround_hours``, ``included_compliance``) \u2014 the product shape, not the economics.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. ``sandbox_demo`` is an operator-only probe path and\nnever surfaces.",
         "operationId": "get_package_catalog_api_v1_catalog_packages_get",
         "responses": {
           "200": {
@@ -43257,6 +43548,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "content": {
@@ -43671,33 +43972,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "Sandbox only. Fixture outcome for this check. Rejected on a live API key.",
-            "in": "header",
-            "name": "X-Gonos-Test-Disposition",
-            "required": false,
-            "schema": {
-              "enum": [
-                "clear",
-                "hit",
-                "multi_hit",
-                "disputed",
-                "error",
-                "timeout"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -43730,6 +44004,16 @@
               }
             },
             "description": "Missing or invalid API key / JWT token"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
           },
           "403": {
             "content": {
@@ -43843,6 +44127,9 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
+            "UNPAID_USAGE_LIMIT_EXCEEDED",
+            "MONTHLY_CHECK_BUDGET_EXCEEDED",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -43950,6 +44237,16 @@
             },
             "description": "Missing or invalid API key / JWT token"
           },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -44054,6 +44351,7 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -45001,6 +45299,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -45860,6 +46168,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -46014,6 +46332,16 @@
             },
             "description": "Missing or invalid API key / JWT token"
           },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -46124,6 +46452,9 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
+            "UNPAID_USAGE_LIMIT_EXCEEDED",
+            "MONTHLY_CHECK_BUDGET_EXCEEDED",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -46386,6 +46717,16 @@
             },
             "description": "Missing or invalid API key / JWT token"
           },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -46506,6 +46847,7 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -47840,16 +48182,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -47912,6 +48244,16 @@
               }
             },
             "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
           },
           "422": {
             "content": {
@@ -47988,6 +48330,9 @@
             "SESSION_ALREADY_EXISTS",
             "CANDIDATE_MISMATCH",
             "CONSENT_ALREADY_SIGNED"
+          ],
+          "412": [
+            "CERTIFICATION_REQUIRED"
           ],
           "422": [
             "VALIDATION_ERROR",
@@ -48269,6 +48614,16 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -48338,6 +48693,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "412": [
+            "CERTIFICATION_REQUIRED"
           ],
           "422": [
             "VALIDATION_ERROR",
@@ -50877,6 +51235,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -52194,16 +52562,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for safe-retry dedup. Scoped per consumer. Cached 24h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -54333,11 +54691,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ConsumerReinvestigationArtifact"
-                  },
-                  "title": "Response Get Consumer Dispute Reinvestigations Api V1 Consumer Disputes  Dispute Id  Reinvestigations Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ConsumerReinvestigationListResponse"
                 }
               }
             },
@@ -61408,6 +61762,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -61973,16 +62337,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -63995,16 +64349,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -64386,6 +64730,16 @@
             },
             "description": "Valid credentials but insufficient scope"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -64461,6 +64815,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
           ]
         },
         "x-required-scopes": [],
@@ -65205,9 +65562,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Error Codes Api V1 Errors Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ErrorCatalogResponse"
                 }
               }
             },
@@ -66342,16 +66697,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -66701,16 +67046,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for safe-retry dedup. Cached 24h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -66890,6 +67225,16 @@
               }
             },
             "description": "Valid credentials but insufficient scope"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "content": {
@@ -69512,6 +69857,7 @@
           "422": [
             "BUSINESS_EMAIL_REQUIRED",
             "INVALID_INVITATION_ROLE",
+            "INVITATION_DOMAIN_NOT_ALLOWED",
             "VALIDATION_ERROR"
           ],
           "429": [
@@ -69872,11 +70218,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Entity"
           },
           "429": {
             "content": {
@@ -69928,6 +70274,10 @@
           ],
           "409": [
             "CONFLICT"
+          ],
+          "422": [
+            "BUSINESS_EMAIL_REQUIRED",
+            "INVITATION_DOMAIN_NOT_ALLOWED"
           ],
           "429": [
             "INVITATION_DELIVERY_THROTTLED",
@@ -72141,6 +72491,115 @@
         "x-stability": "stable"
       }
     },
+    "/api/v1/production-access/readiness": {
+      "get": {
+        "operationId": "get_readiness_api_v1_production_access_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not an org owner/admin"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the caller organization's production activation checklist",
+        "tags": [
+          "production-access"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ]
+        },
+        "x-required-org-roles": [
+          "owner",
+          "admin"
+        ],
+        "x-required-scopes": [],
+        "x-stability": "experimental"
+      }
+    },
     "/api/v1/production-access/request": {
       "post": {
         "description": "Submit a production-access review request.\n\nThe caller must be an owner or admin of the organization they are\nrequesting for. ``request_detail`` is the integrator's free-text\ndescription of their readiness: expected volume, intended\npurposes, states.",
@@ -72664,6 +73123,156 @@
         "x-stability": "experimental"
       }
     },
+    "/api/v1/sandbox/checks/{check_id}/release": {
+      "post": {
+        "description": "Release a submitted check for a SANDBOXDELAY candidate.\n\nThe normal worker generates the report and webhook from Gonos fixtures.\nThe check stays processing until the worker finishes. Repeating the request is safe.\n\n**Required scope:** `checks:write`",
+        "operationId": "release_sandbox_check_api_v1_sandbox_checks__check_id__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxCheckReleaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Sandbox mode is not enabled (SANDBOX_MODE=false)"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Release a delayed synthetic check",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ]
+        },
+        "x-required-scopes": [
+          "checks:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
     "/api/v1/sandbox/identity-verifications": {
       "post": {
         "description": "Create or replay a synthetic verification; no real identity proof.\n\n**Required scope:** `identity_sandbox:exercise`",
@@ -72972,7 +73581,7 @@
     },
     "/api/v1/sandbox/identity-verifications/return-url/challenge": {
       "post": {
-        "description": "Serve the exact challenge as text/plain at proof_url, then PUT the return URL.\n\nIssue a new challenge for the same exact URL before its HTTPS proof expires.\nThe current proof and active handoffs remain usable during renewal. A new\nchallenge is valid for 24 hours.",
+        "description": "Serve the exact challenge as text/plain at proof_url, then PUT the return URL.\n\nIssue a new challenge for the same exact URL before its HTTPS proof expires.\nThe current proof and active handoffs remain usable during renewal. A new\nchallenge is valid for 24 hours.\n\n**Required scope:** `identity_sandbox:exercise` and `domains:write`",
         "operationId": "create_identity_sandbox_return_url_challenge_api_v1_sandbox_identity_verifications_return_url_challenge_post",
         "parameters": [
           {
@@ -73129,7 +73738,7 @@
     },
     "/api/v1/sandbox/identity-verifications/webhook-endpoints/{endpoint_id}": {
       "put": {
-        "description": "Opt an active, verified HTTPS endpoint into future synthetic events.\n\n**Required scopes:** `identity_sandbox:exercise` and `webhooks:write`",
+        "description": "Opt an active, verified HTTPS endpoint into future synthetic events.\n\n**Required scope:** `identity_sandbox:exercise` and `webhooks:write`",
         "operationId": "update_identity_sandbox_webhook_enrollment_api_v1_sandbox_identity_verifications_webhook_endpoints__endpoint_id__put",
         "parameters": [
           {
@@ -74859,16 +75468,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -75600,11 +76199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/gonos__schemas__verified_domain__VerifiedDomainResponse"
-                  },
-                  "title": "Response List Verified Domains Api V1 Verified Domains Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/VerifiedDomainListResponse"
                 }
               }
             },
@@ -76516,7 +77111,8 @@
           "422": [
             "VALIDATION_ERROR",
             "WEBHOOK_URL_FORBIDDEN",
-            "DUPLICATE_WEBHOOK_URL"
+            "DUPLICATE_WEBHOOK_URL",
+            "WILDCARD_AND_EVENTS_EXCLUSIVE"
           ]
         },
         "x-idempotent": true,
@@ -77803,7 +78399,8 @@
           ],
           "422": [
             "VALIDATION_ERROR",
-            "WEBHOOK_URL_FORBIDDEN"
+            "WEBHOOK_URL_FORBIDDEN",
+            "WILDCARD_AND_EVENTS_EXCLUSIVE"
           ]
         },
         "x-required-scopes": [
@@ -79544,16 +80141,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -80069,16 +80656,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -80265,16 +80842,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -80460,16 +81027,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -80860,16 +81417,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -81408,16 +81955,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -86743,16 +87280,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for safe-retry dedup. Critical here to prevent double-charging when the client retries on a network blip after the PaymentIntent has already been created.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -86795,6 +87322,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -86866,6 +87403,9 @@
           ],
           "404": [
             "NOT_FOUND"
+          ],
+          "409": [
+            "STRIPE_MANAGED_INVOICE"
           ],
           "422": [
             "VALIDATION_ERROR",
@@ -87849,16 +88389,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -89038,7 +89568,7 @@
     },
     "/api/v2/catalog/packages": {
       "get": {
-        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``, ``availability``,\n  ``turnaround_hours``, ``pass_through_fees``,\n  ``included_compliance``) \u2014 the product shape, not the economics.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. Aliases (``essential``, ``staffing``, etc.) are\naccepted by ``POST /checks`` but not advertised here \u2014 they're\nback-compat, not products. ``sandbox_demo`` is an operator-only probe\npath and never surfaces.",
+        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``, ``availability``,\n  ``turnaround_hours``, ``included_compliance``) \u2014 the product shape, not the economics.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. ``sandbox_demo`` is an operator-only probe path and\nnever surfaces.",
         "operationId": "get_package_catalog_api_v2_catalog_packages_get",
         "parameters": [
           {
@@ -89267,6 +89797,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "content": {
@@ -89681,33 +90221,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "Sandbox only. Fixture outcome for this check. Rejected on a live API key.",
-            "in": "header",
-            "name": "X-Gonos-Test-Disposition",
-            "required": false,
-            "schema": {
-              "enum": [
-                "clear",
-                "hit",
-                "multi_hit",
-                "disputed",
-                "error",
-                "timeout"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -89740,6 +90253,16 @@
               }
             },
             "description": "Missing or invalid API key / JWT token"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
           },
           "403": {
             "content": {
@@ -89853,6 +90376,9 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
+            "UNPAID_USAGE_LIMIT_EXCEEDED",
+            "MONTHLY_CHECK_BUDGET_EXCEEDED",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -89960,6 +90486,16 @@
             },
             "description": "Missing or invalid API key / JWT token"
           },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -90064,6 +90600,7 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -91011,6 +91548,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -91870,6 +92417,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -92024,6 +92581,16 @@
             },
             "description": "Missing or invalid API key / JWT token"
           },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -92134,6 +92701,9 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
+            "UNPAID_USAGE_LIMIT_EXCEEDED",
+            "MONTHLY_CHECK_BUDGET_EXCEEDED",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -92396,6 +92966,16 @@
             },
             "description": "Missing or invalid API key / JWT token"
           },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -92516,6 +93096,7 @@
             "PROVIDER_USER_NOT_PROVISIONED"
           ],
           "402": [
+            "BILLING_PAST_DUE",
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
@@ -93900,16 +94481,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -93972,6 +94543,16 @@
               }
             },
             "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
           },
           "422": {
             "content": {
@@ -94048,6 +94629,9 @@
             "SESSION_ALREADY_EXISTS",
             "CANDIDATE_MISMATCH",
             "CONSENT_ALREADY_SIGNED"
+          ],
+          "412": [
+            "CERTIFICATION_REQUIRED"
           ],
           "422": [
             "VALIDATION_ERROR",
@@ -94329,6 +94913,16 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -94398,6 +94992,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "412": [
+            "CERTIFICATION_REQUIRED"
           ],
           "422": [
             "VALIDATION_ERROR",
@@ -97075,6 +97672,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -98508,16 +99115,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for safe-retry dedup. Scoped per consumer. Cached 24h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -100767,11 +101364,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ConsumerReinvestigationArtifact"
-                  },
-                  "title": "Response Get Consumer Dispute Reinvestigations Api V2 Consumer Disputes  Dispute Id  Reinvestigations Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ConsumerReinvestigationListResponse"
                 }
               }
             },
@@ -108342,6 +108935,16 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -108874,16 +109477,6 @@
               ],
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
             }
           }
         ],
@@ -110896,16 +111489,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -111297,6 +111880,16 @@
             },
             "description": "Valid credentials but insufficient scope"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -111372,6 +111965,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
           ]
         },
         "x-required-scopes": [],
@@ -112138,9 +112734,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Error Codes Api V2 Errors Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ErrorCatalogResponse"
                 }
               }
             },
@@ -113285,16 +113879,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -113644,16 +114228,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for safe-retry dedup. Cached 24h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -113833,6 +114407,16 @@
               }
             },
             "description": "Valid credentials but insufficient scope"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "content": {
@@ -116499,6 +117083,7 @@
           "422": [
             "BUSINESS_EMAIL_REQUIRED",
             "INVALID_INVITATION_ROLE",
+            "INVITATION_DOMAIN_NOT_ALLOWED",
             "VALIDATION_ERROR"
           ],
           "429": [
@@ -116891,11 +117476,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Entity"
           },
           "429": {
             "content": {
@@ -116947,6 +117532,10 @@
           ],
           "409": [
             "CONFLICT"
+          ],
+          "422": [
+            "BUSINESS_EMAIL_REQUIRED",
+            "INVITATION_DOMAIN_NOT_ALLOWED"
           ],
           "429": [
             "INVITATION_DELIVERY_THROTTLED",
@@ -119304,6 +119893,137 @@
         "x-stability": "stable"
       }
     },
+    "/api/v2/production-access/readiness": {
+      "get": {
+        "operationId": "get_readiness_api_v2_production_access_readiness_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not an org owner/admin"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the caller organization's production activation checklist",
+        "tags": [
+          "production-access"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ]
+        },
+        "x-required-org-roles": [
+          "owner",
+          "admin"
+        ],
+        "x-required-scopes": [],
+        "x-stability": "experimental"
+      }
+    },
     "/api/v2/production-access/request": {
       "post": {
         "description": "Submit a production-access review request.\n\nThe caller must be an owner or admin of the organization they are\nrequesting for. ``request_detail`` is the integrator's free-text\ndescription of their readiness: expected volume, intended\npurposes, states.",
@@ -119891,6 +120611,1454 @@
         },
         "x-required-scopes": [],
         "x-stability": "experimental"
+      }
+    },
+    "/api/v2/sandbox/checks/{check_id}/release": {
+      "post": {
+        "description": "Release a submitted check for a SANDBOXDELAY candidate.\n\nThe normal worker generates the report and webhook from Gonos fixtures.\nThe check stays processing until the worker finishes. Repeating the request is safe.\n\n**Required scope:** `checks:write`",
+        "operationId": "release_sandbox_check_api_v2_sandbox_checks__check_id__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Check Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxCheckReleaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Sandbox mode is not enabled (SANDBOX_MODE=false)"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Release a delayed synthetic check",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ]
+        },
+        "x-required-scopes": [
+          "checks:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications": {
+      "post": {
+        "description": "Create or replay a synthetic verification; no real identity proof.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "create_identity_sandbox_api_v2_sandbox_identity_verifications_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create or replay a synthetic identity verification",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications/return-url": {
+      "put": {
+        "description": "Store the exact destination after checking tenant domain proof.\n\nA matching pending HTTPS challenge renews the same URL for seven days and\npreserves the registration and outstanding handoffs. A failed check\nreturns 409 and leaves the existing proof on its original expiry.\n\n**Required scope:** `identity_sandbox:exercise` and `domains:write`",
+        "operationId": "register_identity_sandbox_return_url_api_v2_sandbox_identity_verifications_return_url_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxReturnURLRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Register a verified HTTPS return URL for Identity sandbox handoffs",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise",
+          "domains:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications/return-url/challenge": {
+      "post": {
+        "description": "Serve the exact challenge as text/plain at proof_url, then PUT the return URL.\n\nIssue a new challenge for the same exact URL before its HTTPS proof expires.\nThe current proof and active handoffs remain usable during renewal. A new\nchallenge is valid for 24 hours.\n\n**Required scope:** `identity_sandbox:exercise` and `domains:write`",
+        "operationId": "create_identity_sandbox_return_url_challenge_api_v2_sandbox_identity_verifications_return_url_challenge_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxReturnURLRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxReturnURLChallengeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Issue an HTTPS ownership challenge for an exact Identity sandbox return URL",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise",
+          "domains:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications/webhook-endpoints/{endpoint_id}": {
+      "put": {
+        "description": "Opt an active, verified HTTPS endpoint into future synthetic events.\n\n**Required scope:** `identity_sandbox:exercise` and `webhooks:write`",
+        "operationId": "update_identity_sandbox_webhook_enrollment_api_v2_sandbox_identity_verifications_webhook_endpoints__endpoint_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "endpoint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Endpoint Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxWebhookEnrollmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set Identity sandbox lifecycle delivery enrollment",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise",
+          "webhooks:write"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications/{verification_id}": {
+      "get": {
+        "description": "Read the current tenant's synthetic verification snapshot.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "read_identity_sandbox_api_v2_sandbox_identity_verifications__verification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read synthetic identity verification status",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications/{verification_id}/actions": {
+      "post": {
+        "description": "Exercise a closed synthetic lifecycle action.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "act_on_identity_sandbox_api_v2_sandbox_identity_verifications__verification_id__actions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "acknowledge": "#/components/schemas/IdentitySandboxConsentAction",
+                    "cancel": "#/components/schemas/IdentitySandboxCancelAction",
+                    "capture": "#/components/schemas/IdentitySandboxCaptureAction",
+                    "retry": "#/components/schemas/IdentitySandboxRetryAction",
+                    "simulate_result": "#/components/schemas/IdentitySandboxResultAction",
+                    "withdraw": "#/components/schemas/IdentitySandboxWithdrawAction"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxConsentAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxCaptureAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxResultAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxRetryAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxWithdrawAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IdentitySandboxCancelAction"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Exercise a synthetic identity lifecycle action",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications/{verification_id}/handoffs": {
+      "post": {
+        "description": "Issue a single-use grant and replace the verification\u2019s previous grant.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "issue_identity_sandbox_handoff_api_v2_sandbox_identity_verifications__verification_id__handoffs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxHandoffResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Issue a short-lived synthetic identity handoff grant",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/api/v2/sandbox/identity-verifications/{verification_id}/handoffs/redeem": {
+      "post": {
+        "description": "Consume the grant within the authenticated tenant and return its destination.\n\n**Required scope:** `identity_sandbox:exercise`",
+        "operationId": "redeem_identity_sandbox_handoff_api_v2_sandbox_identity_verifications__verification_id__handoffs_redeem_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySandboxHandoffRedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySandboxHandoffRedeemedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Consume a synthetic handoff grant from an authenticated sandbox server",
+        "tags": [
+          "sandbox"
+        ],
+        "x-audience": "partner",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ]
+        },
+        "x-required-scopes": [
+          "identity_sandbox:exercise"
+        ],
+        "x-stability": "beta"
       }
     },
     "/api/v2/sandbox/status": {
@@ -120790,16 +122958,6 @@
               "description": "R111-M4: Optional idempotency key for safe POST retries",
               "title": "Idempotency-Key"
             }
-          },
-          {
-            "description": "UUID for request idempotency. Cached for 24 h.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -121531,11 +123689,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/gonos__schemas__verified_domain__VerifiedDomainResponse"
-                  },
-                  "title": "Response List Verified Domains Api V2 Verified Domains Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/VerifiedDomainListResponse"
                 }
               }
             },
@@ -122469,7 +124623,8 @@
           "422": [
             "VALIDATION_ERROR",
             "WEBHOOK_URL_FORBIDDEN",
-            "DUPLICATE_WEBHOOK_URL"
+            "DUPLICATE_WEBHOOK_URL",
+            "WILDCARD_AND_EVENTS_EXCLUSIVE"
           ]
         },
         "x-idempotent": true,
@@ -123358,132 +125513,6 @@
         }
       }
     },
-    "/api/v2/webhooks/verified-domains": {
-      "get": {
-        "deprecated": true,
-        "description": "**Deprecated** \u2014 use ``GET /api/v1/verified-domains``.\n\nThis shipped under ``/webhooks`` when webhook echo was the only way into\nthe set. It is org-level now: ``return_url`` verification (#766) writes\nto it too, via DNS TXT, so the path no longer describes the resource.\nThe new route also carries the org-settings scopes, which is where domain\npolicy belongs.\n\nKept as an alias because it shipped, and removing a route days later\nbreaks anyone who generated an SDK in between. Same response shape.\n\n**Required scope:** ``webhooks:read``",
-        "operationId": "list_verified_domains_api_v2_webhooks_verified_domains_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-API-Key",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "title": "X-Api-Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/gonos__schemas__webhook__VerifiedDomainResponse"
-                  },
-                  "title": "Response List Verified Domains Api V2 Webhooks Verified Domains Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Missing or invalid API key / JWT token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Valid credentials but insufficient scope"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "429": {
-            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the rate limit window resets. Always 60.",
-                "schema": {
-                  "example": 60,
-                  "type": "integer"
-                }
-              },
-              "X-RateLimit-Limit": {
-                "description": "Maximum requests allowed per 60-second window for this tier.",
-                "schema": {
-                  "example": 120,
-                  "type": "integer"
-                }
-              },
-              "X-RateLimit-Remaining": {
-                "description": "Number of requests remaining in the current window.",
-                "schema": {
-                  "example": 0,
-                  "type": "integer"
-                }
-              },
-              "X-RateLimit-Reset": {
-                "description": "Seconds until the current rate limit window resets.",
-                "schema": {
-                  "example": 42,
-                  "type": "integer"
-                }
-              }
-            }
-          }
-        },
-        "summary": "List domains this organization has proven it controls (deprecated)",
-        "tags": [
-          "webhooks"
-        ],
-        "x-audience": "partner",
-        "x-error-codes": {
-          "401": [
-            "API_KEY_REMINT_REQUIRED",
-            "PROVIDER_AUTH_DISABLED",
-            "PROVIDER_AUTH_MISCONFIGURED",
-            "PROVIDER_AUTH_UNAVAILABLE",
-            "PROVIDER_TOKEN_EXPIRED",
-            "PROVIDER_TOKEN_INVALID",
-            "PROVIDER_USER_NOT_PROVISIONED"
-          ],
-          "402": [
-            "SUBSCRIPTION_SUSPENDED"
-          ],
-          "403": [
-            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
-            "AI_RESTRICTED_FORBIDDEN"
-          ]
-        },
-        "x-replaced-by": "GET /api/v1/verified-domains",
-        "x-required-scopes": [
-          "webhooks:read"
-        ],
-        "x-stability": "deprecated"
-      }
-    },
     "/api/v2/webhooks/{endpoint_id}": {
       "delete": {
         "description": "Delete a webhook endpoint.\n\n**Required scope:** `webhooks:write`",
@@ -123766,7 +125795,8 @@
           ],
           "422": [
             "VALIDATION_ERROR",
-            "WEBHOOK_URL_FORBIDDEN"
+            "WEBHOOK_URL_FORBIDDEN",
+            "WILDCARD_AND_EVENTS_EXCLUSIVE"
           ]
         },
         "x-required-scopes": [
