@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { Webhook } from "standardwebhooks";
 
-import { verifyWebhookSignature } from "../src/webhooks.js";
+import { verifyIdentitySandboxWebhook, verifyWebhookSignature } from "../src/webhooks.js";
 
 /**
  * Mint a ``whsec_``-shaped test secret. ``seed`` fixes the key bytes for a
@@ -176,5 +176,42 @@ describe("verifyWebhookSignature", () => {
     const mod = await import("../src/webhooks.js");
     expect(mod.Webhook).toBeDefined();
     expect(mod.WebhookVerificationError).toBeDefined();
+  });
+});
+
+describe("verifyIdentitySandboxWebhook", () => {
+  it("accepts the signed synthetic envelope and rejects changed, stale or live envelopes", () => {
+    const at = new Date();
+    const event = {
+      event_id: "event-identity",
+      event_type: "identity.sandbox.lifecycle",
+      schema_version: 1,
+      organization_id: "org-identity",
+      verification_id: "verification-identity",
+      attempt_id: "attempt-identity",
+      revision: 3,
+      lifecycle: "result_recorded",
+      status: "verified",
+      occurred_at: at.toISOString(),
+      synthetic: true,
+      environment: "sandbox",
+    };
+    const signed = (body: unknown, timestamp = at, messageId = event.event_id) => {
+      const payload = JSON.stringify(body);
+      return {
+        payload,
+        headers: headers(messageId, timestamp, signStandard(messageId, timestamp, payload, SECRET)),
+        secret: SECRET,
+      };
+    };
+    const fixture = signed(event);
+    expect(verifyIdentitySandboxWebhook(fixture)).toEqual(event);
+    expect(verifyIdentitySandboxWebhook({ ...fixture, payload: fixture.payload + " " })).toBeNull();
+    expect(verifyIdentitySandboxWebhook(signed({ ...event, environment: "live" }))).toBeNull();
+    expect(verifyIdentitySandboxWebhook(signed({ ...event, synthetic: false }))).toBeNull();
+    expect(verifyIdentitySandboxWebhook(signed({ ...event, schema_version: 2 }))).toBeNull();
+    expect(verifyIdentitySandboxWebhook(signed({ ...event, revision: -1 }))).toBeNull();
+    expect(verifyIdentitySandboxWebhook(signed(event, at, "foreign-id"))).toBeNull();
+    expect(verifyIdentitySandboxWebhook(signed(event, new Date(at.getTime() - 600_000)))).toBeNull();
   });
 });

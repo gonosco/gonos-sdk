@@ -2,10 +2,13 @@ import { BaseResource } from "./base.js";
 import type {
   ResponseBody,
   WebhookDeliveryListResponse,
+  WebhookDeliveryPage,
   WebhookDeliveryResponse,
   WebhookEndpointCreateBody,
   WebhookEndpointCreateResponse,
   WebhookEndpointResponse,
+  WebhookEndpointUpdateBody,
+  WebhookEventPage,
   WebhookReplayResponse,
   WebhookTestResponse,
   WebhookVerifyResponse,
@@ -44,6 +47,24 @@ export class WebhooksResource extends BaseResource {
     return this.request<void>({
       method: "DELETE",
       path: `/webhooks/${encodeURIComponent(endpointId)}`,
+    });
+  }
+
+  /** Read the webhook event catalog and its supported payload fields. */
+  listEventTypes(params: { page?: number; per_page?: number } = {}): Promise<WebhookEventPage> {
+    return this.request<WebhookEventPage>({
+      method: "GET",
+      path: "/webhooks/events",
+      query: params,
+    });
+  }
+
+  /** Update an endpoint. Passing events replaces its subscription list. */
+  update(endpointId: string, params: WebhookEndpointUpdateBody): Promise<WebhookEndpointResponse> {
+    return this.request<WebhookEndpointResponse>({
+      method: "PATCH",
+      path: `/webhooks/${encodeURIComponent(endpointId)}`,
+      body: params,
     });
   }
 
@@ -111,6 +132,18 @@ export class WebhooksResource extends BaseResource {
       method: "GET",
       path: "/webhooks/deliveries",
       query: Object.keys(query).length ? query : undefined,
+    });
+  }
+
+  /** List deliveries for one endpoint with the same filters as listDeliveries. */
+  listEndpointDeliveries(
+    endpointId: string,
+    params?: WebhookDeliveriesListParams,
+  ): Promise<WebhookDeliveryPage> {
+    return this.request<WebhookDeliveryPage>({
+      method: "GET",
+      path: `/webhooks/${encodeURIComponent(endpointId)}/deliveries`,
+      query: params ? { ...params } : undefined,
     });
   }
 

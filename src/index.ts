@@ -34,6 +34,8 @@ export * from "./models.js";
 export * from "./api-types.js";
 export {
   verifyWebhookSignature,
+  verifyIdentitySandboxWebhook,
+  type IdentitySandboxLifecycleEvent,
   Webhook,
   WebhookVerificationError,
   type VerifyWebhookOptions,
@@ -59,3 +61,5 @@ export { AnalyticsResource } from "./resources/analytics.js";
 export { UsageResource } from "./resources/usage.js";
 export { BillingResource } from "./resources/billing.js";
 export { ExportsResource, type ExportCreateParams } from "./resources/exports.js";
+
+export { IdentitySandboxResource, getIdentitySandboxHostedUrl } from "./resources/identity-sandbox.js";

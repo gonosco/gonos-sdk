@@ -22,6 +22,7 @@ import { CandidatesResource } from "./resources/candidates.js";
 import { ChecksResource } from "./resources/checks.js";
 import { ConsentResource } from "./resources/consent.js";
 import { DisputesResource } from "./resources/disputes.js";
+import { IdentitySandboxResource } from "./resources/identity-sandbox.js";
 import { ExportsResource } from "./resources/exports.js";
 import { ReportsResource } from "./resources/reports.js";
 import { UsageResource } from "./resources/usage.js";
@@ -111,6 +112,7 @@ export class GonosClient {
   readonly analytics: AnalyticsResource;
   readonly exports: ExportsResource;
   readonly usage: UsageResource;
+  readonly identitySandbox: IdentitySandboxResource;
 
   constructor(opts: GonosClientOptions) {
     if (!opts.apiKey) {
@@ -148,6 +150,7 @@ export class GonosClient {
     this.analytics = new AnalyticsResource(this);
     this.exports = new ExportsResource(this);
     this.usage = new UsageResource(this);
+    this.identitySandbox = new IdentitySandboxResource(this);
   }
 
   /** Verify that the API accepts this key and identify its organization. */

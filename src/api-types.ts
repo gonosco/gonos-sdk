@@ -63,14 +63,16 @@ export type DisputeResponse = Schemas["DisputeResponse"];
 export type WebhookEndpointCreateBody = Schemas["WebhookEndpointCreate"];
 export type WebhookEndpointResponse = Schemas["WebhookEndpointResponse"];
 export type WebhookEndpointCreateResponse = Schemas["WebhookEndpointCreateResponse"];
-export type WebhookTestResponse = ResponseBody<"/api/v1/webhooks/{endpoint_id}/test", "post">;
-export type WebhookVerifyResponse = ResponseBody<"/api/v1/webhooks/{endpoint_id}/verify", "post">;
+export type WebhookEndpointUpdateBody = Schemas["WebhookEndpointUpdate"];
+export type WebhookEventPage = Schemas["PaginatedResponse_WebhookEventInfo_"];
+export type WebhookDeliveryPage = Schemas["PaginatedResponse_WebhookDeliveryListItem_"];
+export type WebhookDeliveryResponse = Schemas["WebhookDeliveryResponse"];
+export type WebhookVerifyResponse = Schemas["WebhookVerifyResponse"];
+export type WebhookTestResponse = Schemas["WebhookTestResponse"];
 export type WebhookDeliveryListResponse = ResponseBody<"/api/v1/webhooks/deliveries", "get">;
-export type WebhookDeliveryResponse = ResponseBody<"/api/v1/webhooks/deliveries/{delivery_id}", "get">;
 export type WebhookReplayResponse = ResponseBody<"/api/v1/webhooks/deliveries/{delivery_id}/replay", "post">;
 
 export type EnvironmentResponse = ResponseBody<"/api/v1/environment", "get">;
-
 
 /**
  * Every ``event_type`` value the API can emit on a webhook. Import into a
@@ -175,3 +177,11 @@ export type ResponseBody<
       : never
     : never
   : never;
+
+// Identity sandbox
+export type IdentitySandboxCreateRequest = Schemas["IdentitySandboxCreateRequest"];
+export type IdentitySandboxCreatedResponse = Schemas["IdentitySandboxCreatedResponse"];
+export type IdentitySandboxStatusResponse = Schemas["IdentitySandboxStatusResponse"];
+export type IdentitySandboxHandoffResponse = Schemas["IdentitySandboxHandoffResponse"];
+export type IdentitySandboxHandoffRedeemedResponse = Schemas["IdentitySandboxHandoffRedeemedResponse"];
+export type IdentitySandboxReturnURLChallengeResponse = Schemas["IdentitySandboxReturnURLChallengeResponse"];
