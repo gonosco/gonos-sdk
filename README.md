@@ -201,6 +201,32 @@ and `analytics.get_timeseries()`. The older paths behind
 deployments that implement them. See the method comments for the deprecated
 `billing.get_subscription()` and `disputes.add_evidence()` alternatives.
 
+## OpenAPI response migration (unreleased)
+
+The refreshed generated types reflect the API's December 9 bounded-list
+contract. Existing applications using the raw exported types or custom
+requests should migrate before upgrading to a release containing this
+change:
+
+| Endpoint (v1 and v2) | Previous fields | Current fields |
+| --- | --- | --- |
+| `GET /analytics/timeseries` | `data` | `items`, `total` |
+| `GET /analytics/trends` | `data` | `items`, `total` |
+| `GET /analytics/purposes` | `data`, `total` (check count) | `items`, `total` (row count), `total_checks` (check count) |
+| `GET /checks/{check_id}/adjudication-decisions` | `data` | `items`, `total` |
+| `GET /sandbox/webhooks` | `items`, `count` | `items`, `total` |
+
+These responses are bounded collections, not cursor-paginated results.
+For example, use `(await client.analytics.get_timeseries()).items` instead
+of `data`. The v2 webhook-domain alias is no longer in the public
+contract; use `GET /api/v2/verified-domains`. The v1 routes remain
+documented. The SDK's handwritten wrappers use v1 routes.
+
+The public contract is synchronized with backend source; an endpoint's
+presence in generated types is not proof that its environment has been
+deployed or enabled. The sandbox Identity hosted journey still requires
+deployment and entitlement verification.
+
 ## Typed request/response shapes
 
 Spec-accurate types for every operation, generated from the committed

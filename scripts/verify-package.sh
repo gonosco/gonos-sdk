@@ -161,7 +161,7 @@ cat > tsconfig.json <<'TSCONFIG'
 }
 TSCONFIG
 cat > probe.ts <<'PROBE'
-import { ErrorCode, GonosClient, type GonosErrorCode } from "@gonos/sdk";
+import { ErrorCode, GonosClient, type GonosErrorCode, type components, type paths } from "@gonos/sdk";
 const client: GonosClient = new GonosClient({ apiKey: "gn_test_verify" });
 void client.consent.create({
   candidate_id: "candidate",
@@ -172,6 +172,14 @@ void client.consent.create({
 });
 const code: GonosErrorCode = ErrorCode.DISCLOSURE_VERSION_UNKNOWN;
 void code;
+type Schemas = components["schemas"];
+const adjudications = { items: [], total: 0 } satisfies Schemas["AdjudicationDecisionListResponse"];
+const purposes = { items: [], total: 0, total_checks: 0 } satisfies Schemas["PurposeBreakdownResponse"];
+const webhooks = { items: [], total: 0 } satisfies Schemas["SandboxWebhookListResponse"];
+const trends = { items: [], total: 0 } satisfies Schemas["TrendsResponse"];
+const timeseries = { items: [], total: 0 } satisfies Awaited<ReturnType<typeof client.analytics.get_timeseries>>;
+const verifiedDomains: keyof paths = "/api/v2/verified-domains";
+void [adjudications, purposes, webhooks, trends, timeseries, verifiedDomains];
 PROBE
 # Resolved under NodeNext rather than the package's own "Bundler" setting:
 # consumers get NodeNext, and it is stricter about exports-map correctness.
