@@ -9,6 +9,7 @@
 import type { EnvironmentResponse } from "./api-types.js";
 import {
   ApiError,
+  GonosError,
   EnvironmentMismatchError,
   type FieldError,
   RateLimitError,
@@ -82,12 +83,48 @@ function parseRetryAfter(header: string | null): number {
   return 60;
 }
 
+/** Validate before constructing a credential-bearing request. Never echo raw URLs. */
+function parseBaseUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new GonosError("Gonos baseUrl must be an absolute HTTPS URL.");
+  }
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (
+    url.username || url.password || url.search || url.hash ||
+    raw.includes("?") || raw.includes("#") || /[\\\s]/.test(raw) ||
+    (url.protocol !== "https:" && !(url.protocol === "http:" && loopback))
+  ) {
+    throw new GonosError("Gonos baseUrl must use HTTPS without credentials, query or fragment; HTTP is allowed only for loopback development.");
+  }
+  return url;
+}
+
+function requestUrl(baseUrl: string, path: string): URL {
+  // Only root-relative resource paths are valid. Dot segments (including their
+  // percent-encoded forms) could escape a configured proxy's deployment prefix.
+  if (
+    typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") ||
+    /[\\\u0000-\u0020\u007f#]/.test(path) ||
+    /(?:^|\/)(?:\.|%2e){1,2}(?=\/|$|\?)/i.test(path.split("?")[0]!)
+  ) {
+    throw new GonosError("Gonos request path must be a root-relative resource path without ambiguous segments.");
+  }
+  const url = new URL(baseUrl + path);
+  if (url.origin !== new URL(baseUrl).origin) {
+    throw new GonosError("Gonos request destination does not match the configured API origin.");
+  }
+  return url;
+}
+
 function optionalString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
 export class GonosClient {
-  private readonly apiKey: string;
+  readonly #apiKey: string;
   /**
    * Whether the configured API key is a sandbox (``gn_test_``) key.
    * Read by resources that offer sandbox-only ergonomics (e.g.
@@ -115,17 +152,17 @@ export class GonosClient {
   readonly identitySandbox: IdentitySandboxResource;
 
   constructor(opts: GonosClientOptions) {
-    if (!opts.apiKey) {
-      throw new Error("GonosClient requires an apiKey");
+    if (typeof opts.apiKey !== "string" || !/^[\x21-\x7e]+$/.test(opts.apiKey)) {
+      throw new GonosError("GonosClient requires a non-empty apiKey without whitespace or control characters");
     }
-    this.apiKey = opts.apiKey;
+    this.#apiKey = opts.apiKey;
     // #733 (0.1.1): the ``gn_test_`` prefix identifies a sandbox key.
     // Exposed to resources so ``checks.create({disposition})`` can
     // fail-fast SDK-side rather than round-trip a 403 from the server.
     this.isSandboxKey = opts.apiKey.startsWith("gn_test_");
     const canonicalUrl = this.isSandboxKey ? SANDBOX_BASE_URL : LIVE_BASE_URL;
-    if (opts.baseUrl !== undefined && (this.isSandboxKey || opts.apiKey.startsWith("gn_live_"))) {
-      const configuredUrl = new URL(opts.baseUrl);
+    const configuredUrl = parseBaseUrl(opts.baseUrl ?? canonicalUrl);
+    if (this.isSandboxKey || opts.apiKey.startsWith("gn_live_")) {
       const otherGonosHost = new URL(this.isSandboxKey ? LIVE_BASE_URL : SANDBOX_BASE_URL).hostname;
       if (configuredUrl.hostname.replace(/\.$/, "") === otherGonosHost) {
         throw new EnvironmentMismatchError(
@@ -135,7 +172,8 @@ export class GonosClient {
         );
       }
     }
-    this.baseUrl = (opts.baseUrl ?? canonicalUrl).replace(/\/$/, "");
+    // Keep an intentional proxy prefix while normalizing the authority.
+    this.baseUrl = configuredUrl.href.replace(/\/+$/, "");
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
 
@@ -166,7 +204,7 @@ export class GonosClient {
   }
 
   async request<T = unknown>(opts: RequestOptions): Promise<T> {
-    const url = new URL(this.baseUrl + opts.path);
+    const url = requestUrl(this.baseUrl, opts.path);
     if (opts.query) {
       for (const [k, v] of Object.entries(opts.query)) {
         if (v !== undefined) url.searchParams.set(k, String(v));
@@ -188,20 +226,18 @@ export class GonosClient {
   }
 
   private async sendRequest<T>(url: URL, opts: RequestOptions, signal: AbortSignal): Promise<T> {
+    // Fetch normalizes header names case-insensitively. Set managed values
+    // after normalization so callers cannot introduce duplicate credentials.
+    const headers = new Headers(opts.headers);
+    headers.delete("Host");
+    headers.set("X-API-Key", this.#apiKey);
+    headers.set("Content-Type", "application/json");
+    headers.set("Accept", "application/json");
     const resp = await this.fetchImpl(url.toString(), {
       method: opts.method ?? "GET",
-      // #NNN (2026-08-08 security review): caller-supplied ``opts.headers``
-      // spread FIRST, SDK-managed headers spread LAST so ours always win.
-      // Reverse order (which shipped through 0.4.0) let a caller override
-      // ``X-API-Key`` — high-severity in the ``client.request()``
-      // escape-hatch pattern where integrators sometimes forward HTTP
-      // request headers from untrusted upstream sources.
-      headers: {
-        ...opts.headers,
-        "X-API-Key": this.apiKey,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
+      headers,
+      // Do not forward API credentials or request bodies to redirected URLs.
+      redirect: "error",
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal,
     });

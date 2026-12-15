@@ -25,7 +25,7 @@ export interface VerifyWebhookOptions {
    * and ``webhook-signature`` (lowercase per the Standard Webhooks spec).
    * Pass ``req.headers`` directly; header names are case-insensitive.
    */
-  headers: Record<string, string | string[] | undefined>;
+  headers: Headers | Record<string, string | string[] | undefined>;
   /** The webhook endpoint's signing secret. */
   secret: string;
 }
@@ -64,29 +64,59 @@ export type VerifyWebhookResult =
  * hand-build the headers dict, use lowercase keys.
  */
 export function verifyWebhookSignature(opts: VerifyWebhookOptions): VerifyWebhookResult {
-  const flatHeaders: Record<string, string> = {};
-  for (const [k, v] of Object.entries(opts.headers)) {
-    if (v === undefined) continue;
-    flatHeaders[k.toLowerCase()] = Array.isArray(v) ? (v[0] ?? "") : v;
+  // Standard Webhooks uses base64-encoded HMAC key material, optionally
+  // prefixed with whsec_. Reject misconfigured keys before verification.
+  if (!validSigningSecret(opts.secret)) {
+    return { verified: false, reason: "Invalid webhook signing secret configuration" };
+  }
+  const flatHeaders = normalizeWebhookHeaders(opts.headers);
+  if (!flatHeaders) {
+    return { verified: false, reason: "Missing or ambiguous webhook headers" };
   }
   try {
-    // Pass secret as ``string`` so the library strips the ``whsec_`` prefix
-    // and base64-decodes the remainder to recover the raw HMAC key — the
-    // Standard Webhooks convention. Gonos emits ``whsec_<base64>`` secrets
-    // and the backend signer HMACs with the same decoded bytes, so sender
-    // and receiver agree on the key material. (gonos#3064 clean cutover —
-    // the prior behaviour, wrapping the secret in ``TextEncoder().encode``
-    // with ``format:"raw"``, keyed on the UTF-8 bytes of the whole
-    // ``whsec_...`` string and worked only because both sides agreed on
-    // that non-spec shape.)
     new Webhook(opts.secret).verify(opts.payload, flatHeaders);
     return { verified: true };
   } catch (e) {
     if (e instanceof WebhookVerificationError) {
       return { verified: false, reason: e.message };
     }
-    throw e;
+    // Malformed input or a dependency error cannot become a valid event.
+    // Do not expose the signature, payload or secret via exception messages.
+    return { verified: false, reason: "Webhook verification failed" };
   }
+}
+
+function validSigningSecret(secret: string): boolean {
+  if (typeof secret !== "string") return false;
+  const value = secret.startsWith("whsec_") ? secret.slice(6) : secret;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+  try {
+    return atob(value).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+const SECURITY_HEADERS = ["webhook-id", "webhook-timestamp", "webhook-signature"] as const;
+
+function normalizeWebhookHeaders(headers: VerifyWebhookOptions["headers"]): Record<string, string> | null {
+  if (!headers || typeof headers !== "object") return null;
+  const entries = headers instanceof Headers
+    ? [...headers.entries()]
+    : Object.entries(headers);
+  const flat: Record<string, string> = {};
+  for (const [name, input] of entries) {
+    const key = name.toLowerCase();
+    if (!SECURITY_HEADERS.some(header => header === key) || input === undefined) continue;
+    // Multiple authentication header values are ambiguous. Rotation uses a
+    // single signature header with space-separated signatures, not duplicates.
+    if (Object.hasOwn(flat, key) || (Array.isArray(input) && input.length !== 1)) return null;
+    const value = Array.isArray(input) ? input[0] : input;
+    if (typeof value !== "string" || !value.trim()) return null;
+    if ((key === "webhook-id" || key === "webhook-timestamp") && value.includes(",")) return null;
+    flat[key] = value;
+  }
+  return SECURITY_HEADERS.every(key => Object.hasOwn(flat, key)) ? flat : null;
 }
 
 /** Schema-v1 notification. Reconcile with the scoped GET before using a result. */
@@ -112,7 +142,7 @@ export function verifyIdentitySandboxWebhook(
   if (!verifyWebhookSignature(options).verified) return null;
   try {
     const value = JSON.parse(options.payload.toString()) as IdentitySandboxLifecycleEvent | null;
-    const id = Object.entries(options.headers).find(([name]) => name.toLowerCase() === "webhook-id")?.[1];
+    const id = normalizeWebhookHeaders(options.headers)?.["webhook-id"];
     if (
       value?.event_type !== "identity.sandbox.lifecycle" ||
       value.schema_version !== 1 ||
