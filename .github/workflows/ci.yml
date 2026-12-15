@@ -11,12 +11,20 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ["18", "24"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "24"
+          node-version: ${{ matrix.node }}
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        if: matrix.node == '24'
+        with:
+          deno-version: v2.x
 
       - name: Install dependencies
         run: npm ci
@@ -31,4 +39,6 @@ jobs:
         # Pack + install into a scratch dir + import by package name. Catches
         # the class of bug the ``exports`` map / ``dist/*`` mismatch shipped
         # in 0.1.0 (see repo history + gonos issue #711).
+        env:
+          SDK_VERIFY_DENO: ${{ matrix.node == '24' }}
         run: bash scripts/verify-package.sh

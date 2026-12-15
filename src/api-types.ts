@@ -69,6 +69,10 @@ export type WebhookDeliveryPage = Schemas["PaginatedResponse_WebhookDeliveryList
 export type WebhookDeliveryResponse = Schemas["WebhookDeliveryResponse"];
 export type WebhookVerifyResponse = Schemas["WebhookVerifyResponse"];
 export type WebhookTestResponse = Schemas["WebhookTestResponse"];
+export type WebhookDeliveryListResponse = ResponseBody<"/api/v1/webhooks/deliveries", "get">;
+export type WebhookReplayResponse = ResponseBody<"/api/v1/webhooks/deliveries/{delivery_id}/replay", "post">;
+
+export type EnvironmentResponse = ResponseBody<"/api/v1/environment", "get">;
 
 /**
  * Every ``event_type`` value the API can emit on a webhook. Import into a

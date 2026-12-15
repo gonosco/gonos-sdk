@@ -1,11 +1,15 @@
 import { BaseResource } from "./base.js";
 import type {
+  ResponseBody,
+  WebhookDeliveryListResponse,
   WebhookDeliveryPage,
   WebhookDeliveryResponse,
   WebhookEndpointCreateBody,
+  WebhookEndpointCreateResponse,
   WebhookEndpointResponse,
   WebhookEndpointUpdateBody,
   WebhookEventPage,
+  WebhookReplayResponse,
   WebhookTestResponse,
   WebhookVerifyResponse,
 } from "../api-types.js";
@@ -19,16 +23,18 @@ export interface WebhookDeliveriesListParams {
 }
 
 export class WebhooksResource extends BaseResource {
-  create(params: WebhookEndpointCreateBody): Promise<WebhookEndpointResponse> {
-    return this.request<WebhookEndpointResponse>({
+  /** Requires the `webhooks:write` API key scope. */
+  create(params: WebhookEndpointCreateBody): Promise<WebhookEndpointCreateResponse> {
+    return this.request<WebhookEndpointCreateResponse>({
       method: "POST",
       path: "/webhooks",
       body: params,
     });
   }
 
+  /** Requires the `webhooks:read` API key scope. */
   async list(): Promise<WebhookEndpointResponse[]> {
-    const data = await this.request<{ items?: WebhookEndpointResponse[] } | WebhookEndpointResponse[]>({
+    const data = await this.request<ResponseBody<"/api/v1/webhooks", "get"> | WebhookEndpointResponse[]>({
       method: "GET",
       path: "/webhooks",
     });
@@ -36,6 +42,7 @@ export class WebhooksResource extends BaseResource {
     return data.items ?? [];
   }
 
+  /** Requires the `webhooks:write` API key scope. */
   delete(endpointId: string): Promise<void> {
     return this.request<void>({
       method: "DELETE",
@@ -73,6 +80,8 @@ export class WebhooksResource extends BaseResource {
    * Not the same check as ``testPing`` — the test ping sends
    * ``X-Gonos-Ping: true``, which receivers may 2xx without reading, so
    * it proves reachability only.
+   *
+   * Requires the `webhooks:write` API key scope.
    */
   verify(endpointId: string): Promise<WebhookVerifyResponse> {
     return this.request<WebhookVerifyResponse>({
@@ -93,6 +102,8 @@ export class WebhooksResource extends BaseResource {
    * ``verify`` deliberately allows inactive endpoints (so an operator
    * can prove reachability before enabling), so the two methods differ
    * on this guard.
+   *
+   * Requires the `webhooks:write` API key scope.
    */
   testPing(endpointId: string): Promise<WebhookTestResponse> {
     return this.request<WebhookTestResponse>({
@@ -108,14 +119,16 @@ export class WebhooksResource extends BaseResource {
    * ``event_type`` filters by the published event name
    * (``"check.completed"``, ``"consent_session.completed"``, etc.).
    * Omit a filter to include every value.
+   *
+   * Requires the `webhooks:read` API key scope.
    */
-  listDeliveries(params?: WebhookDeliveriesListParams): Promise<WebhookDeliveryPage> {
+  listDeliveries(params?: WebhookDeliveriesListParams): Promise<WebhookDeliveryListResponse> {
     const query: Record<string, string | number | boolean | undefined> = {};
     if (params?.event_type !== undefined) query.event_type = params.event_type;
     if (params?.status !== undefined) query.status = params.status;
     if (params?.page !== undefined) query.page = params.page;
     if (params?.per_page !== undefined) query.per_page = params.per_page;
-    return this.request<WebhookDeliveryPage>({
+    return this.request<WebhookDeliveryListResponse>({
       method: "GET",
       path: "/webhooks/deliveries",
       query: Object.keys(query).length ? query : undefined,
@@ -144,6 +157,8 @@ export class WebhooksResource extends BaseResource {
    * ``failed_at``). Response headers exclude auth-bearing names per
    * gonos ADR 0120. Prior retry attempts overwrite the row rather than
    * accumulating, so this is the current state, not a full history.
+   *
+   * Requires the `webhooks:read` API key scope.
    */
   getDelivery(deliveryId: string): Promise<WebhookDeliveryResponse> {
     return this.request<WebhookDeliveryResponse>({
@@ -162,9 +177,11 @@ export class WebhooksResource extends BaseResource {
    * ``ENDPOINT_INACTIVE``, ``ENDPOINT_NOT_VERIFIED``).
    * ``ENDPOINT_NOT_VERIFIED`` fires only when the server runs with
    * webhook-verification enforcement on.
+   *
+   * Requires the `webhooks:write` API key scope.
    */
-  replayDelivery(deliveryId: string): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>({
+  replayDelivery(deliveryId: string): Promise<WebhookReplayResponse> {
+    return this.request<WebhookReplayResponse>({
       method: "POST",
       path: `/webhooks/deliveries/${encodeURIComponent(deliveryId)}/replay`,
     });
