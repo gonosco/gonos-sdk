@@ -104,40 +104,65 @@ freshness**, which a signature check alone does not: without it, a captured
 request body replays against your endpoint indefinitely with a permanently
 valid signature.
 
-## Quick start
+## Quick start (server-side)
+
+Use a sandbox key with synthetic applicant data. A background check requires
+the appropriate permissible purpose and a certification by the authorized
+requesting party. For employment, retrieve the canonical certification text
+and present it verbatim to that party; independently record their affirmative
+decision and the accompanying hash against the intended order. Fetching the
+text or setting a Boolean is not evidence that somebody certified it.
 
 ```typescript
-import { GonosClient, ApiError, RateLimitError } from "@gonos/sdk";
+import { GonosClient } from "@gonos/sdk";
 
 const client = new GonosClient({
   apiKey: process.env.GONOS_API_KEY!,
 });
 
-try {
-  const candidate = await client.candidates.create({
-    first_name: "Jane",
-    last_name: "Doe",
-    email: "jane@example.com",
-  });
-
-  const check = await client.checks.create({
-    candidate_id: candidate.id,
-    package: "standard",
-    permissible_purpose: "employment",
-  });
-  await client.checks.submit(check.id);
-
-  console.log("submitted check:", check.id);
-} catch (err) {
-  if (err instanceof RateLimitError) {
-    console.log("rate limited; retry after", err.retry_after, "seconds");
-  } else if (err instanceof ApiError) {
-    console.log("api error", err.status_code, err.error_code, err.detail);
-  } else {
-    throw err;
-  }
-}
+const certification = await client.checks.getCertification("employment");
+// Present certification.text to the authorized requesting party.
+// Retain certification.hash only when that person actually certifies.
+// Do not automatically feed the fetched hash back into create().
 ```
+
+After your application has recorded the authorization to request this check
+and the requesting party's certification, create a candidate and pending check:
+
+```typescript
+// These values come from your application's recorded, authorized decision.
+const approvedCertificationHash = recordedCertification.hash; // after actual affirmative certification
+// persistedCheckRequestId is a UUID stored once for this distinct creation action.
+
+const candidate = await client.candidates.create({
+  first_name: "Synthetic",
+  last_name: "SANDBOXCLEAR",
+});
+
+const check = await client.checks.create({
+  candidate_id: candidate.id,
+  package: "standard",
+  permissible_purpose: "employment",
+  purpose_certification: true,
+  certification_text_hash: approvedCertificationHash,
+  idempotency_key: persistedCheckRequestId,
+});
+
+// Create a hosted consent session for that candidate and check.
+// Do not submit the check before the candidate has signed.
+```
+
+Use your own server-side records to bind the authorization, certification and
+idempotency key to this exact order. Gonos validates the certification and
+enforces its authoritative state; the SDK does not supply legal advice or
+replace that validation. Handle errors by status/code and correlation ID;
+do not log applicant data, secrets, hosted URLs or raw error details.
+
+**Migration (unreleased):** `checks.create()` now requires an explicit
+`permissible_purpose` and affirmative `purpose_certification`. Employment
+also requires `certification_text_hash`. The default package remains
+`standard`. Missing evidence is rejected locally before any network request.
+Review this intentional change before upgrading an existing integration.
 
 ## Create hosted consent
 
@@ -156,6 +181,27 @@ const session = await client.consent.create({
 Pass `disclosure_version` only to pin a registered document. The API rejects an
 unknown pin with HTTP 422 and `ErrorCode.DISCLOSURE_VERSION_UNKNOWN` before issuing
 a signing link. The response contains the version selected for that session.
+
+Deliver the hosted URL only to the authorized applicant. Do not submit when
+creating the session or solely on a redirect/webhook signal. On your backend,
+reconcile the recorded candidate/check/session binding with the authoritative
+status before submitting:
+
+```typescript
+const status = await client.consent.status(sessionId);
+if (status.check_id === checkId && status.status === "signed") {
+  // Reconcile the original order and authorize one submission. Reuse the
+  // persisted submission idempotency key if the outcome is uncertain.
+  await client.request({
+    method: "POST",
+    path: `/api/v1/checks/${encodeURIComponent(checkId)}/submit`,
+    headers: { "Idempotency-Key": persistedSubmitRequestId },
+  });
+}
+```
+
+The certification by the requesting party and the applicant's own disclosure
+and consent are separate requirements.
 
 ## Resume hosted consent
 
