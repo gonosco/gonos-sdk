@@ -3,10 +3,12 @@
 import { BaseResource } from "./base.js";
 import type {
   CandidateCreateBody,
+  CandidateListItem,
   CandidateResponse,
   CandidateUpdateBody,
+  paths,
+  ResponseBody,
 } from "../api-types.js";
-import type { Paginated } from "../models.js";
 
 /**
  * Params for ``client.candidates.create()``.
@@ -21,6 +23,13 @@ import type { Paginated } from "../models.js";
  * generated body type directly. Removal is a semver-major bump (#654).
  */
 export type CandidateCreateParams = CandidateCreateBody;
+
+type CandidateListQuery = NonNullable<paths["/api/v1/candidates"]["get"]["parameters"]["query"]>;
+type CandidateListPage = ResponseBody<"/api/v1/candidates", "get">;
+
+export type CandidateListParams = {
+  [Key in keyof CandidateListQuery]: Exclude<CandidateListQuery[Key], null>;
+};
 
 export class CandidatesResource extends BaseResource {
   create(
@@ -39,12 +48,30 @@ export class CandidatesResource extends BaseResource {
     return this.request<CandidateResponse>({ method: "GET", path: `/candidates/${encodeURIComponent(candidateId)}` });
   }
 
-  list(params: { page?: number; per_page?: number } = {}): Promise<Paginated<CandidateResponse>> {
-    return this.request<Paginated<CandidateResponse>>({
+  list(params: CandidateListParams = {}): Promise<CandidateListPage> {
+    return this.request<CandidateListPage>({
       method: "GET",
       path: "/candidates",
-      query: { page: params.page ?? 1, per_page: params.per_page ?? 25 },
+      query: { ...params, page: params.page ?? 1, per_page: params.per_page ?? 25 },
     });
+  }
+
+  /** Fetch candidate pages on demand, starting at the requested page. */
+  async *stream(params: CandidateListParams = {}): AsyncGenerator<CandidateListItem> {
+    let page = params.page ?? 1;
+    while (true) {
+      const result = await this.list({ ...params, page });
+      yield* result.items;
+      if (!result.has_next) return;
+      page++;
+    }
+  }
+
+  /** Collect candidates across pages. Use stream() for incremental processing. */
+  async listAll(params: CandidateListParams = {}): Promise<CandidateListItem[]> {
+    const candidates: CandidateListItem[] = [];
+    for await (const candidate of this.stream(params)) candidates.push(candidate);
+    return candidates;
   }
 
   update(candidateId: string, fields: CandidateUpdateBody): Promise<CandidateResponse> {

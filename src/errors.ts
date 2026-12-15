@@ -23,6 +23,14 @@ export class GonosError extends Error {
   }
 }
 
+/** The HTTP request or response body exceeded the configured deadline. */
+export class RequestTimeoutError extends GonosError {
+  constructor(readonly timeout_ms: number) {
+    super(`Gonos API request timed out after ${timeout_ms} ms.`);
+    this.name = "RequestTimeoutError";
+  }
+}
+
 /** The supplied key prefix disagrees with the selected Gonos API host. */
 export class EnvironmentMismatchError extends GonosError {
   readonly expected_mode: "sandbox" | "live";
