@@ -48,7 +48,15 @@ A `gn_test_` key defaults to `https://sandbox-api.gonos.co`. A `gn_live_`
 key defaults to `https://api.gonos.co`. If an explicit `baseUrl` points to the
 other Gonos host, the constructor throws `EnvironmentMismatchError` before
 sending a request. You can still set a custom host for a proxy, staging, or
-local development.
+local development. Use an exact HTTPS base URL without embedded credentials,
+query or fragment; HTTP is accepted only on loopback for local tests. Raw
+request paths must be root-relative. Credential-bearing requests do not follow
+redirects, and SDK-owned authentication and media headers take precedence
+case-insensitively.
+
+Keep Gonos API keys and webhook signing secrets on your server or trusted
+server-side edge runtime. Never place them in browser JavaScript, mobile
+bundles, client-side environment variables, logs or issue reports.
 
 The prefix selects the host. Sandbox still has to recognize the key. To
 verify credentials at startup, call `client.health()`. It returns the
@@ -89,7 +97,9 @@ const result = verifyWebhookSignature({
 if (!result.verified) return new Response(null, { status: 401 });
 ```
 
-Prefer this over a hand-rolled HMAC check. It enforces **timestamp
+Pass a Fetch `Headers` instance or a Node header record directly. Missing,
+ambiguous or malformed signing information fails verification; use a valid
+endpoint signing secret. Prefer this over a hand-rolled HMAC check. It enforces **timestamp
 freshness**, which a signature check alone does not: without it, a captured
 request body replays against your endpoint indefinitely with a permanently
 valid signature.

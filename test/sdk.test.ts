@@ -29,7 +29,7 @@ function mockClient(responder: (call: RecordedCall) => MockResponse) {
   const calls: RecordedCall[] = [];
   const fetchImpl = (async (input: unknown, init: RequestInit = {}) => {
     const url = String(input);
-    const headers = (init.headers ?? {}) as Record<string, string>;
+    const headers = Object.fromEntries(new Headers(init.headers).entries());
     const body = init.body ? JSON.parse(init.body as string) : undefined;
     const call: RecordedCall = { url, method: init.method ?? "GET", headers, body };
     calls.push(call);
@@ -151,7 +151,7 @@ describe("integration helpers", () => {
     expect(calls[0]).toMatchObject({
       method: "GET",
       url: "https://api.example.com/api/v1/environment",
-      headers: { "X-API-Key": "gn_test_abc" },
+      headers: { "x-api-key": "gn_test_abc" },
     });
   });
 
@@ -233,7 +233,7 @@ describe("GonosClient resources", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.method).toBe("POST");
     expect(calls[0]!.url).toBe("https://api.example.com/api/v1/candidates");
-    expect(calls[0]!.headers["X-API-Key"]).toBe("gn_test_abc");
+    expect(calls[0]!.headers["x-api-key"]).toBe("gn_test_abc");
     expect(calls[0]!.body).toEqual({
       first_name: "Jane",
       last_name: "Doe",
@@ -290,7 +290,7 @@ describe("GonosClient resources", () => {
     await client.checks.create({ candidate_id: "cand_1", idempotency_key: "key-123" });
 
     expect(calls[0]!.url).toBe("https://api.example.com/api/v1/checks");
-    expect(calls[0]!.headers["Idempotency-Key"]).toBe("key-123");
+    expect(calls[0]!.headers["idempotency-key"]).toBe("key-123");
     expect(calls[0]!.body).toMatchObject({
       candidate_id: "cand_1",
       package: "standard",
@@ -471,7 +471,7 @@ describe("#733 blocker fixes", () => {
       const { client, calls } = mockClient(() => ({ status: 201, body: { id: "chk_1" } }));
       // mockClient uses ``gn_test_abc`` — a sandbox key, so disposition is accepted.
       await client.checks.create({ candidate_id: "cand_1", disposition: "clear" });
-      expect(calls[0].headers["X-Gonos-Test-Disposition"]).toBe("clear");
+      expect(calls[0].headers["x-gonos-test-disposition"]).toBe("clear");
     });
 
     it("throws SDK-side when disposition is set on a live key", () => {
@@ -552,7 +552,7 @@ describe("0.4.0 DX gap fixes", () => {
         first_name: "Jane",
         idempotency_key: "cli-key-1",
       });
-      expect(calls[0].headers["Idempotency-Key"]).toBe("cli-key-1");
+      expect(calls[0].headers["idempotency-key"]).toBe("cli-key-1");
       // Body should NOT carry idempotency_key — it's a header, not a field.
       expect(calls[0].body).not.toHaveProperty("idempotency_key");
     });
@@ -567,7 +567,7 @@ describe("0.4.0 DX gap fixes", () => {
         last_name: "Doe",
         idempotency_key: "cli-key-2",
       });
-      expect(calls[0].headers["Idempotency-Key"]).toBe("cli-key-2");
+      expect(calls[0].headers["idempotency-key"]).toBe("cli-key-2");
       expect(calls[0].body).not.toHaveProperty("idempotency_key");
     });
 
@@ -583,7 +583,7 @@ describe("0.4.0 DX gap fixes", () => {
         permissible_purpose: "employment",
         idempotency_key: "cli-key-3",
       });
-      expect(calls[0].headers["Idempotency-Key"]).toBe("cli-key-3");
+      expect(calls[0].headers["idempotency-key"]).toBe("cli-key-3");
       expect(calls[0].body).not.toHaveProperty("idempotency_key");
     });
 
@@ -595,7 +595,7 @@ describe("0.4.0 DX gap fixes", () => {
         disclosure_version: "v2.0",
         permissible_purpose: "employment",
       });
-      expect(calls[0].headers["Idempotency-Key"]).toBeUndefined();
+      expect(calls[0].headers["idempotency-key"]).toBeUndefined();
     });
   });
 });
@@ -613,8 +613,8 @@ describe("0.4.1 security fixes", () => {
         headers: { "X-API-Key": "gn_live_attacker_key" },
       });
       // The client's own key wins; the attacker header is dropped.
-      expect(calls[0].headers["X-API-Key"]).toBe("gn_test_abc");
-      expect(calls[0].headers["X-API-Key"]).not.toBe("gn_live_attacker_key");
+      expect(calls[0].headers["x-api-key"]).toBe("gn_test_abc");
+      expect(calls[0].headers["x-api-key"]).not.toBe("gn_live_attacker_key");
     });
 
     it("caller cannot override Content-Type or Accept", async () => {
@@ -628,8 +628,8 @@ describe("0.4.1 security fixes", () => {
           Accept: "text/xml",
         },
       });
-      expect(calls[0].headers["Content-Type"]).toBe("application/json");
-      expect(calls[0].headers["Accept"]).toBe("application/json");
+      expect(calls[0].headers["content-type"]).toBe("application/json");
+      expect(calls[0].headers["accept"]).toBe("application/json");
     });
 
     it("caller headers OTHER than the SDK-managed set still pass through", async () => {
@@ -639,7 +639,7 @@ describe("0.4.1 security fixes", () => {
         path: "/api/v1/anything",
         headers: { "X-Correlation-Id": "trace-abc" },
       });
-      expect(calls[0].headers["X-Correlation-Id"]).toBe("trace-abc");
+      expect(calls[0].headers["x-correlation-id"]).toBe("trace-abc");
     });
   });
 
@@ -752,7 +752,7 @@ describe("0.4.1 security fixes", () => {
       expect(calls[0].method).toBe("GET");
       expect(calls[1].url).toContain("/consent-sessions/cs%2F1/resume");
       expect(calls[1].method).toBe("POST");
-      expect(calls[1].headers["Idempotency-Key"]).toBe("one-action");
+      expect(calls[1].headers["idempotency-key"]).toBe("one-action");
     });
   });
 });

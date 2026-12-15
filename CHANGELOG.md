@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Harden credential-bearing request destination and header validation; prevent
+  redirects and accidental key inspection. Require HTTPS except loopback.
+- Fail closed on invalid webhook signing secrets and ambiguous headers; support
+  Fetch Headers for server-side edge receivers.
+
 - Apply request deadlines through response body reads and expose `RequestTimeoutError`.
 - Preserve typed HTTP errors and correlation IDs when error payloads are missing or malformed.
 - Add authenticated `health()` and candidate `stream()` and `listAll()` helpers.

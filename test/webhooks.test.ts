@@ -51,6 +51,35 @@ describe("verifyWebhookSignature", () => {
     expect(result).toEqual({ verified: true });
   });
 
+  it.each(["", "whsec_", "whsec_===", "whsec_!", "whsec_YQ==="])("rejects an invalid signing key (%#)", (secret) => {
+    const sig = signStandard("msg_1", now, PAYLOAD, SECRET);
+    expect(verifyWebhookSignature({
+      payload: PAYLOAD,
+      headers: headers("msg_1", now, sig),
+      secret,
+    })).toEqual({ verified: false, reason: "Invalid webhook signing secret configuration" });
+  });
+
+  it("accepts Fetch Headers and single Node header values without changing the signature", () => {
+    const sig = signStandard("msg_1", now, PAYLOAD, SECRET);
+    const signed = headers("msg_1", now, sig);
+    for (const input of [new Headers(signed), Object.fromEntries(Object.entries(signed).map(([key, value]) => [key, [value]]))]) {
+      expect(verifyWebhookSignature({ payload: PAYLOAD, headers: input, secret: SECRET })).toEqual({ verified: true });
+    }
+  });
+
+  it("rejects ambiguous authentication headers", () => {
+    const sig = signStandard("msg_1", now, PAYLOAD, SECRET);
+    const signed = headers("msg_1", now, sig);
+    for (const input of [
+      { ...signed, "Webhook-Id": "msg_1" },
+      { ...signed, "webhook-id": ["msg_1", "msg_1"] },
+      new Headers({ ...signed, "webhook-id": "msg_1, msg_1" }),
+    ]) {
+      expect(verifyWebhookSignature({ payload: PAYLOAD, headers: input, secret: SECRET }).verified).toBe(false);
+    }
+  });
+
   it("rejects a tampered payload with a discoverable reason", () => {
     const sig = signStandard("msg_1", now, PAYLOAD, SECRET);
     const result = verifyWebhookSignature({
@@ -206,6 +235,8 @@ describe("verifyIdentitySandboxWebhook", () => {
     };
     const fixture = signed(event);
     expect(verifyIdentitySandboxWebhook(fixture)).toEqual(event);
+    expect(verifyIdentitySandboxWebhook({ ...fixture, headers: new Headers(fixture.headers) })).toEqual(event);
+    expect(verifyIdentitySandboxWebhook({ ...fixture, secret: "whsec_" })).toBeNull();
     expect(verifyIdentitySandboxWebhook({ ...fixture, payload: fixture.payload + " " })).toBeNull();
     expect(verifyIdentitySandboxWebhook(signed({ ...event, environment: "live" }))).toBeNull();
     expect(verifyIdentitySandboxWebhook(signed({ ...event, synthetic: false }))).toBeNull();
