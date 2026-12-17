@@ -34,11 +34,13 @@ export * from "./api-types.js";
 export {
   verifyWebhookSignature,
   verifyIdentitySandboxWebhook,
+  isGonosWebhookPing,
   type IdentitySandboxLifecycleEvent,
   Webhook,
   WebhookVerificationError,
   type VerifyWebhookOptions,
   type VerifyWebhookResult,
+  type WebhookHeaders,
 } from "./webhooks.js";
 
 // Resource classes and their parameter types.

@@ -13,6 +13,8 @@ import { Webhook, WebhookVerificationError } from "standardwebhooks";
  */
 export { Webhook, WebhookVerificationError };
 
+export type WebhookHeaders = Headers | Record<string, string | string[] | undefined>;
+
 export interface VerifyWebhookOptions {
   /**
    * Raw request body — usually ``req.rawBody`` (Express with
@@ -25,9 +27,27 @@ export interface VerifyWebhookOptions {
    * and ``webhook-signature`` (lowercase per the Standard Webhooks spec).
    * Pass ``req.headers`` directly; header names are case-insensitive.
    */
-  headers: Headers | Record<string, string | string[] | undefined>;
-  /** The webhook endpoint's signing secret. */
-  secret: string;
+  headers: WebhookHeaders;
+  /**
+   * The webhook endpoint's signing secret. The common case.
+   *
+   * Exactly one of ``secret`` or ``secrets`` must be supplied; passing
+   * both throws ``TypeError`` so a rotation-time copy-paste that left
+   * the old kwarg in cannot silently prefer one.
+   */
+  secret?: string;
+  /**
+   * Rotation candidates — tried in order, verifies on the first match
+   * (Selky's 2026-12-17 feedback item K). Standard Webhooks' own
+   * rotation story puts multiple signatures on a single header pair;
+   * this is the receiver-side twin for the shape where operations hold
+   * the primary and a rolling fallback in separate env vars
+   * (``GONOS_WEBHOOK_SECRET`` / ``GONOS_WEBHOOK_SECRET_PREVIOUS``). Pass
+   * both; the current secret verifies normally, a legacy signature on a
+   * replayed event still verifies against its old secret, and the
+   * receiver never needs two try/except sites at the call site.
+   */
+  secrets?: readonly string[];
 }
 
 /** Discriminated result — the ``reason`` field lets receivers distinguish a
@@ -64,21 +84,95 @@ export type VerifyWebhookResult =
  * hand-build the headers dict, use lowercase keys.
  */
 export function verifyWebhookSignature(opts: VerifyWebhookOptions): VerifyWebhookResult {
-  // Standard Webhooks uses base64-encoded HMAC key material, optionally
-  // prefixed with whsec_. Reject misconfigured keys before verification.
-  if (!validSigningSecret(opts.secret)) {
+  const secret = opts.secret;
+  const secrets = opts.secrets;
+  if (secret !== undefined && secrets !== undefined) {
+    throw new TypeError(
+      "verifyWebhookSignature: pass either `secret` or `secrets`, not both.",
+    );
+  }
+  if (secret === undefined && secrets === undefined) {
+    throw new TypeError(
+      "verifyWebhookSignature: `secret` or `secrets` is required.",
+    );
+  }
+
+  // Single-secret path preserved byte-for-byte from the pre-rotation
+  // shape, so the existing error-precedence (invalid secret before
+  // invalid headers) survives for the common case.
+  if (secret !== undefined) {
+    if (!validSigningSecret(secret)) {
+      return { verified: false, reason: "Invalid webhook signing secret configuration" };
+    }
+    const flatHeaders = normalizeWebhookHeaders(opts.headers);
+    if (!flatHeaders) {
+      return { verified: false, reason: "Missing or ambiguous webhook headers" };
+    }
+    return verifyNormalized(opts.payload, flatHeaders, secret);
+  }
+
+  // Multi-secret rotation path. An empty ``secrets=[]`` is caller error,
+  // not a malformed webhook: rotation-time misconfig (both env vars
+  // unset) fails with the same ``reason`` the single-secret path uses
+  // for bad secrets, rather than returning "no matching signature" which
+  // reads as a server auth bug.
+  // TS types forbid non-arrays, but JS callers can pass anything — a
+  // ``Set``, generator, or stray string would make ``.every`` throw an
+  // uncaught ``TypeError`` from inside the verifier. Match the Python
+  // mirror's fail-closed stance (``tuple(secrets or ())``) with an
+  // explicit shape check that returns the same invalid-secret reason.
+  if (!Array.isArray(secrets)) {
+    return { verified: false, reason: "Invalid webhook signing secret configuration" };
+  }
+  const candidates = secrets;
+  if (candidates.length === 0 || !candidates.every(validSigningSecret)) {
     return { verified: false, reason: "Invalid webhook signing secret configuration" };
   }
   const flatHeaders = normalizeWebhookHeaders(opts.headers);
   if (!flatHeaders) {
     return { verified: false, reason: "Missing or ambiguous webhook headers" };
   }
+  let lastResult: VerifyWebhookResult = { verified: false, reason: "Webhook verification failed" };
+  for (const candidate of candidates) {
+    const result = verifyNormalized(opts.payload, flatHeaders, candidate);
+    if (result.verified) {
+      return result;
+    }
+    lastResult = result;
+  }
+  return lastResult;
+}
+
+/**
+ * Known, fixed library diagnostics it is safe to expose verbatim. Mirrors
+ * the Python side's ``safe_reasons`` set. A future ``standardwebhooks``
+ * version could embed arbitrary signature/payload text in an exception
+ * message — collapse anything outside this set to the generic reason so
+ * an untrusted error path cannot leak input back to the caller, and so
+ * cross-language ``result.reason`` equality remains stable.
+ */
+const SAFE_LIBRARY_REASONS: ReadonlySet<string> = new Set([
+  "Message timestamp too old",
+  "Message timestamp too new",
+  "Invalid Signature Headers",
+  "Missing required headers",
+  "No matching signature found",
+]);
+
+function verifyNormalized(
+  payload: string | Buffer,
+  flatHeaders: Record<string, string>,
+  secret: string,
+): VerifyWebhookResult {
   try {
-    new Webhook(opts.secret).verify(opts.payload, flatHeaders);
+    new Webhook(secret).verify(payload, flatHeaders);
     return { verified: true };
   } catch (e) {
     if (e instanceof WebhookVerificationError) {
-      return { verified: false, reason: e.message };
+      const reason = SAFE_LIBRARY_REASONS.has(e.message)
+        ? e.message
+        : "Webhook verification failed";
+      return { verified: false, reason };
     }
     // Malformed input or a dependency error cannot become a valid event.
     // Do not expose the signature, payload or secret via exception messages.
@@ -98,6 +192,56 @@ function validSigningSecret(secret: string): boolean {
 }
 
 const SECURITY_HEADERS = ["webhook-id", "webhook-timestamp", "webhook-signature"] as const;
+
+/**
+ * The admin-UI test-delivery header. Set to the literal string ``"true"``
+ * by the server's admin webhooks route. Lowercase here because
+ * ``isGonosWebhookPing`` normalises names case-insensitively, as HTTP
+ * demands.
+ */
+const PING_HEADER = "x-gonos-ping";
+const PING_TRUTHY_VALUES: readonly string[] = ["true", "1", "yes"];
+
+/**
+ * Whether this delivery is a test ping from the Gonos admin UI
+ * (Selky's 2026-12-17 integrator feedback item K).
+ *
+ * The admin UI sends ``X-Gonos-Ping: true`` on test deliveries so
+ * receivers may skip side effects (no ATS create, no database write)
+ * without rejecting the event. Every integrator was hand-rolling the
+ * detection; this centralises the check so a future server change
+ * (e.g., a new truthy value) propagates through one place.
+ *
+ * Case-insensitive on the header name, like HTTP. Accepts ``"true"``,
+ * ``"1"``, ``"yes"`` as truthy; anything else — including missing,
+ * empty, or unexpected values — returns ``false``.
+ *
+ * **Verify signatures before trusting this value.** A ping is a
+ * DELIVERY property, not an identity claim; a hostile sender can set
+ * any header. The pattern is: verify the signature, check for ping,
+ * then decide whether to apply side effects.
+ */
+export function isGonosWebhookPing(headers: WebhookHeaders | unknown): boolean {
+  if (!headers || typeof headers !== "object") return false;
+  const entries = headers instanceof Headers
+    ? [...headers.entries()]
+    : Object.entries(headers as Record<string, string | string[] | undefined>);
+  for (const [name, input] of entries) {
+    if (typeof name !== "string" || name.toLowerCase() !== PING_HEADER) continue;
+    if (input === undefined) return false;
+    // Multiple values on the ping header are ambiguous — reject rather
+    // than pick one. Matches ``normalizeWebhookHeaders`` discipline.
+    if (Array.isArray(input)) {
+      if (input.length !== 1) return false;
+      const single = input[0];
+      if (typeof single !== "string") return false;
+      return PING_TRUTHY_VALUES.includes(single.trim().toLowerCase());
+    }
+    if (typeof input !== "string") return false;
+    return PING_TRUTHY_VALUES.includes(input.trim().toLowerCase());
+  }
+  return false;
+}
 
 function normalizeWebhookHeaders(headers: VerifyWebhookOptions["headers"]): Record<string, string> | null {
   if (!headers || typeof headers !== "object") return null;
