@@ -21,12 +21,13 @@
  *     node scripts/generate-statuses.mjs           # write
  *     node scripts/generate-statuses.mjs --check   # CI drift check
  *
- * Known scope gap: the Python allowlist carries 11 enums, this one
- * carries 8 — ``DrugTestStatus``, ``DrugTestResult`` and
- * ``ConsentStatus`` are not exported as named component schemas in
- * ``openapi.json`` today, so they cannot be derived here. Tracked by a
- * follow-up issue in the gonos repo; when those three land in the
- * spec, add them to ``EXPORTED_STATUSES`` below and regenerate.
+ * Scope: parity with the Python allowlist at 11 enums. ``DrugTestStatus``,
+ * ``DrugTestResult`` and ``ConsentStatus`` were added 2026-12-17 after
+ * gonos#3483 widened their response-schema typings to the enum classes
+ * (previously ``str`` with the values in prose, so they never surfaced
+ * as named ``components.schemas``). ``DrugTestResult`` carries seven
+ * members including the four MRO-flagged outcomes per 49 CFR §40.123(c)
+ * — see gonos#3490.
  */
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -63,7 +64,10 @@ export const EXPORTED_STATUSES = /** @type {const} */ ([
   "AdverseActionStatus",
   "DisputeStatus",
   "DisputeItemOutcome",
+  "ConsentStatus",
   "ConsentSessionStatus",
+  "DrugTestStatus",
+  "DrugTestResult",
 ]);
 
 /**
