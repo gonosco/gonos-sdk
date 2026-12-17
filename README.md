@@ -86,6 +86,37 @@ Pass `fetchImpl` if a runtime needs a wrapped or instrumented fetch:
 const client = new GonosClient({ apiKey, fetchImpl: myTracedFetch });
 ```
 
+**Transport defaults.** Two safety behaviours are first-class options; both
+match the Python SDK's defaults and together replace a hand-rolled
+`fetchImpl` wrapper that layered on `Cache-Control: no-store` and a 3xx
+rejection:
+
+- `followRedirects` *(default `false`)* — a 3xx on the Gonos endpoint is a
+  transport-misconfiguration signal (DNS poisoning, HTTP→HTTPS misconfig,
+  stale base URL), so the SDK refuses the follow and surfaces the status
+  rather than silently chasing credentials to a redirected origin. Opt in
+  only for an in-origin reverse proxy; **the SDK still refuses cross-origin
+  redirects even with the opt-in** because `fetch` strips only the
+  standard-named credential headers (`Authorization`, `Cookie`,
+  `Proxy-Authorization`) on cross-origin follows, and the Gonos `X-API-Key`
+  header is not one of them.
+- `noCache` *(default `true`)* — sends `Cache-Control: no-store` as a
+  request header on every call. A background-check response passing
+  through a caching intermediary is a confidentiality problem even if the
+  cache is private, because your deployment may not own the caching tier
+  (CDN, corporate proxy, service mesh). The opt-out exists for
+  fixture-replay test layers; in production there is no legitimate reason
+  to turn it off. Note this is the HTTP request header, not the fetch
+  `RequestInit.cache` option — if a browser runtime also needs a
+  user-agent cache bypass, layer that in via `fetchImpl`.
+
+```typescript
+// Defaults — no fetchImpl wrapper needed.
+const client = new GonosClient({ apiKey });
+// Opt-ins (both equivalent to the defaults above):
+const explicit = new GonosClient({ apiKey, followRedirects: false, noCache: true });
+```
+
 Webhook verification works the same everywhere, because it has no Node
 dependency either — the Standard Webhooks library it wraps uses pure-JS
 SHA-256 and base64 and its own constant-time compare:
