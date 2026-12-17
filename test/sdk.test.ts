@@ -62,7 +62,7 @@ describe("GonosClient transport", () => {
     vi.useFakeTimers();
     try {
       const readBody = vi.fn(() => new Promise(() => {}));
-      const fetchImpl = vi.fn<typeof fetch>(() =>
+      const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>(() =>
         phase === "before headers"
           ? new Promise(() => {})
           : Promise.resolve(Object.assign(new Response("{}"), { json: readBody })),
@@ -83,7 +83,7 @@ describe("GonosClient transport", () => {
   it.each([null, "not JSON", "null", "[]", '"failure"', '{"detail":[],"error":503}'])(
     "keeps the 502 status and correlation ID for response %s",
     async (body) => {
-      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(
         new Response(body, { status: 502, headers: { "X-Correlation-ID": "ref-502" } }),
       );
       const client = new GonosClient({ apiKey: "gn_test_fixture", fetchImpl });
@@ -107,7 +107,7 @@ describe("GonosClient environment routing", () => {
     ["gn_test_fixture", "https://sandbox-api.gonos.co/", "https://sandbox-api.gonos.co"],
     ["legacy_fixture", "https://sandbox-api.gonos.co/", "https://sandbox-api.gonos.co"],
   ])("routes %s with configured URL %s", async (apiKey, baseUrl, expectedBaseUrl) => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response(null, { status: 204 }));
     const client = new GonosClient({ apiKey, baseUrl, fetchImpl });
 
     await client.request({ path: "/api/v1/environment" });
@@ -124,7 +124,7 @@ describe("GonosClient environment routing", () => {
     keyPrefix, baseUrl, configuredOrigin, expectedBaseUrl, expectedMode,
   ) => {
     const apiKey = `${keyPrefix}fixture-secret`;
-    const fetchImpl = vi.fn<typeof fetch>();
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>();
 
     expect(() => new GonosClient({ apiKey, baseUrl, fetchImpl })).toThrow(EnvironmentMismatchError);
     try {
@@ -452,6 +452,7 @@ describe("#733 blocker fixes", () => {
         disclosure_version: "v2.0",
         permissible_purpose: "employment",
         disclosure_type: "standalone",
+        locale: "en",
       });
       expect(calls[0].body).toEqual({
         candidate_id: "cand_1",
@@ -459,6 +460,7 @@ describe("#733 blocker fixes", () => {
         disclosure_version: "v2.0",
         permissible_purpose: "employment",
         disclosure_type: "standalone",
+        locale: "en",
       });
     });
 
@@ -469,6 +471,7 @@ describe("#733 blocker fixes", () => {
         check_id: "chk_1",
         disclosure_version: "v2.0",
         permissible_purpose: "employment",
+        disclosure_type: "standalone",
         return_url: "acme://consent-complete/?session_id=x",
         locale: "es",
         candidate_state: "CA",
@@ -483,16 +486,22 @@ describe("#733 blocker fixes", () => {
     });
 
     it("omits optional fields from the body when not supplied", async () => {
+      // ``locale`` + ``disclosure_type`` are REQUIRED per the typed
+      // request contract — testing their omission would contradict the
+      // SDK's declared shape. This test now asserts only the fields
+      // that ARE optional stay off the body.
       const { client, calls } = mockClient(() => ({ status: 201, body: { id: "cs_1" } }));
       await client.consent.create({
         candidate_id: "cand_1",
         check_id: "chk_1",
         disclosure_version: "v2.0",
         permissible_purpose: "employment",
+        disclosure_type: "standalone",
+        locale: "en",
       });
       const body = calls[0].body as Record<string, unknown>;
-      expect(body).not.toHaveProperty("locale");
       expect(body).not.toHaveProperty("return_url");
+      expect(body).not.toHaveProperty("candidate_state");
       expect(body).not.toHaveProperty("metadata");
     });
   });
@@ -593,6 +602,7 @@ describe("0.4.0 DX gap fixes", () => {
       await client.candidates.upsert({
         external_id: "ext-1",
         first_name: "Jane",
+        last_name: "Doe",
         idempotency_key: "cli-key-1",
       });
       expect(calls[0].headers["idempotency-key"]).toBe("cli-key-1");
@@ -624,6 +634,8 @@ describe("0.4.0 DX gap fixes", () => {
         check_id: "chk_1",
         disclosure_version: "v2.0",
         permissible_purpose: "employment",
+        disclosure_type: "standalone",
+        locale: "en",
         idempotency_key: "cli-key-3",
       });
       expect(calls[0].headers["idempotency-key"]).toBe("cli-key-3");
@@ -637,6 +649,8 @@ describe("0.4.0 DX gap fixes", () => {
         check_id: "chk_1",
         disclosure_version: "v2.0",
         permissible_purpose: "employment",
+        disclosure_type: "standalone",
+        locale: "en",
       });
       expect(calls[0].headers["idempotency-key"]).toBeUndefined();
     });
@@ -884,12 +898,12 @@ describe("0.6.0 resource-body migration (#654 + #754)", () => {
       await client.checks.create({
         ...CERTIFIED_EMPLOYMENT,
         candidate_id: "cand_1",
-        salary_amount: "75000",
+        salary_amount: 75000,
         salary_currency: "USD",
         insurance_subtype: "commercial_auto",
       });
       expect(calls[0]!.body).toMatchObject({
-        salary_amount: "75000",
+        salary_amount: 75000,
         salary_currency: "USD",
         insurance_subtype: "commercial_auto",
       });
@@ -976,7 +990,12 @@ describe("0.5.0 changes", () => {
 // and inspect the delivery log without dropping to raw HTTP.
 describe("0.5.3 webhook resource expansion (gonos#3130)", () => {
   it("creates, lists, and deletes endpoints on the webhook collection", async () => {
-    const input = { url: "https://example.com/hooks", events: ["check.completed"] };
+    const input = {
+      url: "https://example.com/hooks",
+      events: ["check.completed" as const],
+      deliver_in_sandbox: false,
+      subscribes_to_all: false,
+    };
     const endpoint = { id: "ep 1/x", ...input };
     const { client, calls } = mockClient(({ method }) => {
       if (method === "POST") return { status: 201, body: endpoint };

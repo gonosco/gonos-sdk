@@ -24,14 +24,14 @@ describe("credential-bearing HTTP transport", () => {
     "https://name:secret@api.example.test", "https://api.example.test?a=1",
     "https://api.example.test/#fragment", "not a URL",
   ])("rejects unsafe API base configuration (%#)", (baseUrl) => {
-    const fetchImpl = vi.fn<typeof fetch>();
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>();
     expect(() => new GonosClient({ apiKey: DUMMY_KEY, baseUrl, fetchImpl })).toThrow(GonosError);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it.each(["api/v1/environment", "https://other.example.test/api", "//other.example.test/api", "/api/../health", "/api/%2e%2e/health", "/api/health#fragment"])(
     "rejects a non-resource or ambiguous request path (%#)", async path => {
-      const fetchImpl = vi.fn<typeof fetch>();
+      const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>();
       const client = new GonosClient({ apiKey: DUMMY_KEY, fetchImpl });
       await expect(client.request({ path })).rejects.toBeInstanceOf(GonosError);
       expect(fetchImpl).not.toHaveBeenCalled();
@@ -39,7 +39,7 @@ describe("credential-bearing HTTP transport", () => {
   );
 
   it("preserves an explicit trusted HTTPS proxy prefix", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true }));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(Response.json({ ok: true }));
     const client = new GonosClient({ apiKey: DUMMY_KEY, baseUrl: "https://proxy.example.test/gonos/", fetchImpl });
     await client.request({ path: "/api/v1/environment", query: { q: "a b" } });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://proxy.example.test/gonos/api/v1/environment?q=a+b");

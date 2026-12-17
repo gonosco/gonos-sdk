@@ -46,7 +46,7 @@ const DUMMY_KEY = "gn_test_synthetic_local_fixture";
 
 describe("GonosClient follow_redirects default", () => {
   it("defaults to redirect: 'error' (no silent follow)", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response("{}"));
     const client = new GonosClient({ apiKey: DUMMY_KEY, baseUrl: "https://api.example.test", fetchImpl });
     await client.request({ path: "/api/v1/environment" });
     expect(fetchImpl.mock.calls[0]?.[1]?.redirect).toBe("error");
@@ -60,7 +60,7 @@ describe("GonosClient follow_redirects default", () => {
     // repeating the request. See the ``X-API-Key never reaches a
     // cross-origin redirect target`` server test below for the full
     // defense.
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response("{}"));
     const client = new GonosClient({
       apiKey: DUMMY_KEY,
       baseUrl: "https://api.example.test",
@@ -72,7 +72,7 @@ describe("GonosClient follow_redirects default", () => {
   });
 
   it("explicit followRedirects: false matches the default", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response("{}"));
     const client = new GonosClient({
       apiKey: DUMMY_KEY,
       baseUrl: "https://api.example.test",
@@ -86,7 +86,7 @@ describe("GonosClient follow_redirects default", () => {
 
 describe("GonosClient no_cache default", () => {
   it("defaults to sending Cache-Control: no-store on every request", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response("{}"));
     const client = new GonosClient({ apiKey: DUMMY_KEY, baseUrl: "https://api.example.test", fetchImpl });
     await client.request({ path: "/api/v1/environment" });
     const sent = new Headers(fetchImpl.mock.calls[0]?.[1]?.headers as HeadersInit | undefined);
@@ -94,7 +94,7 @@ describe("GonosClient no_cache default", () => {
   });
 
   it("omits Cache-Control when noCache: false (fixture-replay opt-out)", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response("{}"));
     const client = new GonosClient({
       apiKey: DUMMY_KEY,
       baseUrl: "https://api.example.test",
@@ -107,7 +107,7 @@ describe("GonosClient no_cache default", () => {
   });
 
   it("explicit noCache: true matches the default", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response("{}"));
     const client = new GonosClient({
       apiKey: DUMMY_KEY,
       baseUrl: "https://api.example.test",
@@ -214,7 +214,7 @@ describe("GonosClient no_cache default", () => {
     // a per-request header that collides with an SDK-managed one loses to
     // the SDK's value, so a request passed through a wrapper cannot silently
     // weaken the SDK's confidentiality posture.
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}"));
+    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response("{}"));
     const client = new GonosClient({ apiKey: DUMMY_KEY, baseUrl: "https://api.example.test", fetchImpl });
     await client.request({
       path: "/api/v1/environment",
