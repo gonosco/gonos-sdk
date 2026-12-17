@@ -8317,12 +8317,11 @@
             "x-added-in": "2026-02-07"
           },
           "status": {
-            "description": "Current consent status: 'pending', 'signed', 'revoked', or 'expired'",
+            "$ref": "#/components/schemas/ConsentStatus",
+            "description": "Current consent lifecycle status.",
             "examples": [
               "signed"
             ],
-            "title": "Status",
-            "type": "string",
             "x-added-in": "2026-02-07"
           },
           "updated_at": {
@@ -9252,6 +9251,16 @@
         "title": "ConsentSigningAttempt",
         "type": "object"
       },
+      "ConsentStatus": {
+        "enum": [
+          "pending",
+          "signed",
+          "expired",
+          "revoked"
+        ],
+        "title": "ConsentStatus",
+        "type": "string"
+      },
       "ConsumerCheckSummary": {
         "description": "Summary of a background check visible in consumer file disclosures.",
         "properties": {
@@ -9338,6 +9347,24 @@
           "id"
         ],
         "title": "ConsumerCheckSummary",
+        "type": "object"
+      },
+      "ConsumerClerkClaimRequest": {
+        "description": "Signed Gonos invitation presented with a Clerk session.",
+        "properties": {
+          "invite_token": {
+            "description": "Gonos report invitation token",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Invite Token",
+            "type": "string",
+            "x-added-in": "2026-12-16"
+          }
+        },
+        "required": [
+          "invite_token"
+        ],
+        "title": "ConsumerClerkClaimRequest",
         "type": "object"
       },
       "ConsumerDataExportResponse": {
@@ -12436,6 +12463,18 @@
             "title": "Reason Detail",
             "x-added-in": "2026-07-28"
           },
+          "receipt_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisputeReceiptChannel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the dispute reached the CRA when CRA staff recorded it by hand: phone, mail, email, fax or in_person. Null for a dispute filed online, through the consumer portal or the API.",
+            "x-added-in": "2026-12-17"
+          },
           "report_id": {
             "description": "ID of the report being disputed",
             "examples": [
@@ -12991,6 +13030,18 @@
         ],
         "title": "DisputeRateResponse",
         "type": "object"
+      },
+      "DisputeReceiptChannel": {
+        "description": "#3419: how a dispute CRA staff record by hand reached the CRA.\n\n\u00a71681i(a)(1)(A) runs from receipt on any channel, so the channel is\nrecorded with the original receipt time rather than inferred later.",
+        "enum": [
+          "phone",
+          "mail",
+          "email",
+          "fax",
+          "in_person"
+        ],
+        "title": "DisputeReceiptChannel",
+        "type": "string"
       },
       "DisputeResolve": {
         "additionalProperties": false,
@@ -13740,6 +13791,18 @@
             ],
             "title": "Reason Detail",
             "x-added-in": "2026-07-28"
+          },
+          "receipt_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisputeReceiptChannel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the dispute reached the CRA when CRA staff recorded it by hand: phone, mail, email, fax or in_person. Null for a dispute filed online, through the consumer portal or the API.",
+            "x-added-in": "2026-12-17"
           },
           "report_id": {
             "description": "ID of the report being disputed",
@@ -14745,17 +14808,16 @@
           "result": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/DrugTestResult"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Test result: 'negative', 'positive', 'inconclusive', or 'cancelled'. None until the lab returns a result.",
+            "description": "Test result. None until the lab returns a result.",
             "examples": [
               "negative"
             ],
-            "title": "Result",
             "x-added-in": "2026-03-27"
           },
           "result_details": {
@@ -14819,12 +14881,11 @@
             "x-added-in": "2026-04-02"
           },
           "status": {
-            "description": "Drug test status: 'ordered', 'scheduled', 'collected', 'in_lab', 'completed', or 'cancelled'",
+            "$ref": "#/components/schemas/DrugTestStatus",
+            "description": "Drug test lifecycle status.",
             "examples": [
               "completed"
             ],
-            "title": "Status",
-            "type": "string",
             "x-added-in": "2026-03-27"
           },
           "updated_at": {
@@ -14849,6 +14910,36 @@
         ],
         "title": "DrugTestResponse",
         "type": "object"
+      },
+      "DrugTestResult": {
+        "description": "Drug test result values.\n\nThe four MRO-flagged results (POSITIVE / ADULTERATED / SUBSTITUTED /\nINVALID) must stay synchronized with\n``drug_test_service.MRO_REQUIRED_RESULTS`` and the ``drug_tests.result``\nCHECK constraint per 49 CFR \u00a740.123(c).",
+        "enum": [
+          "negative",
+          "positive",
+          "inconclusive",
+          "cancelled",
+          "adulterated",
+          "substituted",
+          "invalid"
+        ],
+        "title": "DrugTestResult",
+        "type": "string"
+      },
+      "DrugTestStatus": {
+        "description": "Drug test lifecycle states.",
+        "enum": [
+          "pending_order",
+          "ordered",
+          "collection_scheduled",
+          "collected",
+          "in_lab",
+          "mro_review",
+          "completed",
+          "cancelled",
+          "collection_failed"
+        ],
+        "title": "DrugTestStatus",
+        "type": "string"
       },
       "DrugTestingConfig": {
         "description": "Drug testing provider configuration for the organization.\n\nStored in Organization.settings JSONB under the \"drug_testing\" key.\nSupports multi-provider lab integrations (Quest, Labcorp, eScreen).",
@@ -18558,7 +18649,6 @@
         "properties": {
           "environment": {
             "const": "sandbox",
-            "default": "sandbox",
             "title": "Environment",
             "type": "string",
             "x-added-in": "2026-12-07"
@@ -18587,7 +18677,6 @@
           },
           "synthetic": {
             "const": true,
-            "default": true,
             "title": "Synthetic",
             "type": "boolean",
             "x-added-in": "2026-12-07"
@@ -18600,6 +18689,8 @@
           }
         },
         "required": [
+          "synthetic",
+          "environment",
           "verification_id",
           "status",
           "revision"
@@ -18740,7 +18831,6 @@
         "properties": {
           "environment": {
             "const": "sandbox",
-            "default": "sandbox",
             "title": "Environment",
             "type": "string",
             "x-added-in": "2026-12-07"
@@ -18765,7 +18855,6 @@
           },
           "synthetic": {
             "const": true,
-            "default": true,
             "title": "Synthetic",
             "type": "boolean",
             "x-added-in": "2026-12-07"
@@ -18778,6 +18867,8 @@
           }
         },
         "required": [
+          "synthetic",
+          "environment",
           "verification_id",
           "subject_id",
           "initial_attempt_id",
@@ -18807,7 +18898,6 @@
         "properties": {
           "environment": {
             "const": "sandbox",
-            "default": "sandbox",
             "title": "Environment",
             "type": "string",
             "x-added-in": "2026-12-08"
@@ -18819,7 +18909,6 @@
           },
           "synthetic": {
             "const": true,
-            "default": true,
             "title": "Synthetic",
             "type": "boolean",
             "x-added-in": "2026-12-08"
@@ -18832,6 +18921,8 @@
           }
         },
         "required": [
+          "synthetic",
+          "environment",
           "verification_id",
           "return_url"
         ],
@@ -18842,7 +18933,6 @@
         "properties": {
           "environment": {
             "const": "sandbox",
-            "default": "sandbox",
             "title": "Environment",
             "type": "string",
             "x-added-in": "2026-12-08"
@@ -18868,7 +18958,6 @@
           },
           "synthetic": {
             "const": true,
-            "default": true,
             "title": "Synthetic",
             "type": "boolean",
             "x-added-in": "2026-12-08"
@@ -18886,6 +18975,8 @@
           }
         },
         "required": [
+          "synthetic",
+          "environment",
           "verification_id",
           "token",
           "expires_at"
@@ -19041,7 +19132,6 @@
           },
           "environment": {
             "const": "sandbox",
-            "default": "sandbox",
             "title": "Environment",
             "type": "string",
             "x-added-in": "2026-12-07"
@@ -19069,7 +19159,6 @@
           },
           "synthetic": {
             "const": true,
-            "default": true,
             "title": "Synthetic",
             "type": "boolean",
             "x-added-in": "2026-12-07"
@@ -19082,6 +19171,8 @@
           }
         },
         "required": [
+          "synthetic",
+          "environment",
           "verification_id",
           "subject_id",
           "active_attempt_id",
@@ -22815,6 +22906,18 @@
             "title": "Reason Detail",
             "x-added-in": "2026-07-28"
           },
+          "receipt_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisputeReceiptChannel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the dispute reached the CRA when CRA staff recorded it by hand: phone, mail, email, fax or in_person. Null for a dispute filed online, through the consumer portal or the API.",
+            "x-added-in": "2026-12-16"
+          },
           "report_id": {
             "description": "ID of the report being disputed",
             "examples": [
@@ -23586,6 +23689,18 @@
             "title": "Reason Detail",
             "x-added-in": "2026-07-28"
           },
+          "receipt_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisputeReceiptChannel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the dispute reached the CRA when CRA staff recorded it by hand: phone, mail, email, fax or in_person. Null for a dispute filed online, through the consumer portal or the API.",
+            "x-added-in": "2026-12-16"
+          },
           "report_id": {
             "description": "ID of the report being disputed",
             "examples": [
@@ -23899,7 +24014,12 @@
         "description": "One package in the public catalog.",
         "properties": {
           "availability": {
-            "description": "``available`` (callable in production today), ``sandbox_only``, or ``coming_soon``. All three launch tiers are ``available``.",
+            "description": "available when every search meets production prerequisites, sandbox_only when every search runs as a Sandbox fixture, or coming_soon otherwise. This status does not grant production access.",
+            "enum": [
+              "available",
+              "sandbox_only",
+              "coming_soon"
+            ],
             "title": "Availability",
             "type": "string",
             "x-added-in": "2026-11-05"
@@ -24019,6 +24139,17 @@
       "PackageSearch": {
         "description": "One search in a package: an item type run against a data source.",
         "properties": {
+          "availability": {
+            "description": "Provider readiness for this search. available means production prerequisites are confirmed; sandbox_only means this environment serves test fixtures; coming_soon means production readiness is unconfirmed. This status does not grant production access.",
+            "enum": [
+              "available",
+              "sandbox_only",
+              "coming_soon"
+            ],
+            "title": "Availability",
+            "type": "string",
+            "x-added-in": "2026-12-15"
+          },
           "data_source": {
             "description": "Vendor or integration that runs the search (``pacer``, ``natcrim``, ``wholesale_provider``, etc.).",
             "title": "Data Source",
@@ -24034,7 +24165,8 @@
         },
         "required": [
           "item_type",
-          "data_source"
+          "data_source",
+          "availability"
         ],
         "title": "PackageSearch",
         "type": "object"
@@ -29183,7 +29315,7 @@
             "x-added-in": "2026-03-05"
           },
           "sla_violations": {
-            "description": "Count of items exceeding SLA deadlines (adverse actions >5d, disputes >30d)",
+            "description": "Count of items past their SLA: adverse actions pending more than 5 days, plus open disputes (submitted or investigating) whose reinvestigation deadline has passed. The deadline includes any \u00a71681i(a)(1)(B) extension.",
             "title": "Sla Violations",
             "type": "integer",
             "x-added-in": "2026-03-05"
@@ -31058,7 +31190,6 @@
           },
           "record_type": {
             "const": "TXT",
-            "default": "TXT",
             "title": "Record Type",
             "type": "string",
             "x-added-in": "2026-08-08"
@@ -31092,6 +31223,7 @@
           "id",
           "domain",
           "verification_method",
+          "record_type",
           "record_name",
           "record_value"
         ],
@@ -38512,6 +38644,157 @@
         "x-stability": "stable"
       }
     },
+    "/api/v1/auth/consumer-clerk-claim": {
+      "post": {
+        "description": "Require a Gonos report invitation and the matching verified Clerk address.",
+        "operationId": "claim_consumer_clerk_invitation_api_v1_auth_consumer_clerk_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsumerClerkClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Claim a consumer invitation with Clerk in Sandbox",
+        "tags": [
+          "auth"
+        ],
+        "x-audience": "consumer",
+        "x-error-codes": {
+          "401": [
+            "AUTHENTICATION_FAILED",
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ],
+          "422": [
+            "INVALID_INVITE_TOKEN",
+            "INVITE_EMAIL_UNREADABLE",
+            "INVITE_EMAIL_MISMATCH"
+          ],
+          "503": [
+            "SERVICE_UNAVAILABLE"
+          ]
+        },
+        "x-required-scopes": [],
+        "x-stability": "beta"
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "description": "Authenticate with email + password.\n\nWhen the user has MFA enrolled, returns an :class:`MfaChallengeResponse`\ninstead of access tokens \u2014 the client then posts the challenge_token\ntogether with a current TOTP (or backup code) to ``/auth/mfa/login``\nto receive the real token pair.",
@@ -43373,7 +43656,7 @@
     },
     "/api/v1/catalog/packages": {
       "get": {
-        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``, ``availability``,\n  ``turnaround_hours``, ``included_compliance``) \u2014 the product shape, not the economics.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. ``sandbox_demo`` is an operator-only probe path and\nnever surfaces.",
+        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``,\n  ``turnaround_hours``, ``included_compliance``).\n* Environment-specific source readiness, summarized per package.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. ``sandbox_demo`` is an operator-only probe path and\nnever surfaces.",
         "operationId": "get_package_catalog_api_v1_catalog_packages_get",
         "responses": {
           "200": {
@@ -59137,7 +59420,7 @@
     },
     "/api/v1/consumer/logout-all": {
       "post": {
-        "description": "Audit-round-9 consumer-portal absence fix: logout-everywhere.\n\nSets ``user.tokens_revoked_after = now`` so every outstanding JWT\nwhose ``iat`` is at or before this moment is rejected by the\n``get_current_user`` dep. No per-JTI tracking required \u2014 one\ntimestamp invalidates the entire token corpus across every device.\nThe current request's JTI is also explicitly revoked so the\nimmediate session is closed before the response returns.",
+        "description": "Revoke provider sessions and reject tokens issued before this request completed.",
         "operationId": "logout_everywhere_api_v1_consumer_logout_all_post",
         "responses": {
           "200": {
@@ -59202,6 +59485,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Sign out of every device (revoke all outstanding tokens)",
@@ -59226,6 +59519,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "503": [
+            "SERVICE_UNAVAILABLE"
           ]
         },
         "x-required-org-roles": [
@@ -84439,6 +84735,169 @@
         "x-stability": "stable"
       }
     },
+    "/api/v2/auth/consumer-clerk-claim": {
+      "post": {
+        "description": "Require a Gonos report invitation and the matching verified Clerk address.",
+        "operationId": "claim_consumer_clerk_invitation_api_v2_auth_consumer_clerk_claim_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsumerClerkClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Claim a consumer invitation with Clerk in Sandbox",
+        "tags": [
+          "auth"
+        ],
+        "x-audience": "consumer",
+        "x-error-codes": {
+          "401": [
+            "AUTHENTICATION_FAILED",
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "CONFLICT"
+          ],
+          "422": [
+            "INVALID_INVITE_TOKEN",
+            "INVITE_EMAIL_UNREADABLE",
+            "INVITE_EMAIL_MISMATCH"
+          ],
+          "503": [
+            "SERVICE_UNAVAILABLE"
+          ]
+        },
+        "x-required-scopes": [],
+        "x-stability": "beta"
+      }
+    },
     "/api/v2/auth/login": {
       "post": {
         "description": "Authenticate with email + password.\n\nWhen the user has MFA enrolled, returns an :class:`MfaChallengeResponse`\ninstead of access tokens \u2014 the client then posts the challenge_token\ntogether with a current TOTP (or backup code) to ``/auth/mfa/login``\nto receive the real token pair.",
@@ -89568,7 +90027,7 @@
     },
     "/api/v2/catalog/packages": {
       "get": {
-        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``, ``availability``,\n  ``turnaround_hours``, ``included_compliance``) \u2014 the product shape, not the economics.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. ``sandbox_demo`` is an operator-only probe path and\nnever surfaces.",
+        "description": "Return the canonical launch tiers with their live prices + compositions.\n\nUnauthenticated public endpoint. Homepage / pricing page / dashboard /\nSDK / CLI / AI docs should all derive from here rather than\nindependently hardcoding prices or compositions \u2014 the plan's \"one\nauthoritative catalog\" step.\n\nThe response composes:\n\n* Active ``PricingCatalog`` row (``catalog_version``, ``effective_at``,\n  ``price_cents`` per package) \u2014 changes when ops seeds a new catalog.\n* ``BUILTIN_PACKAGE_SEARCHES`` (``searches``) \u2014 the canonical tier\n  composition.\n* Static metadata in ``catalog.py`` (``display_name``,\n  ``turnaround_hours``, ``included_compliance``).\n* Environment-specific source readiness, summarized per package.\n\nOnly canonical tiers (``basic`` / ``standard`` / ``complete``) appear\nin the response. ``sandbox_demo`` is an operator-only probe path and\nnever surfaces.",
         "operationId": "get_package_catalog_api_v2_catalog_packages_get",
         "parameters": [
           {
@@ -106052,7 +106511,7 @@
     },
     "/api/v2/consumer/logout-all": {
       "post": {
-        "description": "Audit-round-9 consumer-portal absence fix: logout-everywhere.\n\nSets ``user.tokens_revoked_after = now`` so every outstanding JWT\nwhose ``iat`` is at or before this moment is rejected by the\n``get_current_user`` dep. No per-JTI tracking required \u2014 one\ntimestamp invalidates the entire token corpus across every device.\nThe current request's JTI is also explicitly revoked so the\nimmediate session is closed before the response returns.",
+        "description": "Revoke provider sessions and reject tokens issued before this request completed.",
         "operationId": "logout_everywhere_api_v2_consumer_logout_all_post",
         "parameters": [
           {
@@ -106139,6 +106598,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Sign out of every device (revoke all outstanding tokens)",
@@ -106163,6 +106632,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "503": [
+            "SERVICE_UNAVAILABLE"
           ]
         },
         "x-required-org-roles": [

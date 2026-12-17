@@ -103,6 +103,15 @@ export const DisputeItemOutcome = {
 } as const;
 export type DisputeItemOutcome = (typeof DisputeItemOutcome)[keyof typeof DisputeItemOutcome];
 
+/** Vendored from openapi.json's components.schemas.ConsentStatus. */
+export const ConsentStatus = {
+  EXPIRED: "expired",
+  PENDING: "pending",
+  REVOKED: "revoked",
+  SIGNED: "signed",
+} as const;
+export type ConsentStatus = (typeof ConsentStatus)[keyof typeof ConsentStatus];
+
 /**
  * FR-2.1: Hosted consent flow session lifecycle states.
  */
@@ -114,3 +123,38 @@ export const ConsentSessionStatus = {
   VIEWED: "viewed",
 } as const;
 export type ConsentSessionStatus = (typeof ConsentSessionStatus)[keyof typeof ConsentSessionStatus];
+
+/**
+ * Drug test lifecycle states.
+ */
+export const DrugTestStatus = {
+  CANCELLED: "cancelled",
+  COLLECTED: "collected",
+  COLLECTION_FAILED: "collection_failed",
+  COLLECTION_SCHEDULED: "collection_scheduled",
+  COMPLETED: "completed",
+  IN_LAB: "in_lab",
+  MRO_REVIEW: "mro_review",
+  ORDERED: "ordered",
+  PENDING_ORDER: "pending_order",
+} as const;
+export type DrugTestStatus = (typeof DrugTestStatus)[keyof typeof DrugTestStatus];
+
+/**
+ * Drug test result values.
+ * 
+ * The four MRO-flagged results (POSITIVE / ADULTERATED / SUBSTITUTED /
+ * INVALID) must stay synchronized with
+ * ``drug_test_service.MRO_REQUIRED_RESULTS`` and the ``drug_tests.result``
+ * CHECK constraint per 49 CFR §40.123(c).
+ */
+export const DrugTestResult = {
+  ADULTERATED: "adulterated",
+  CANCELLED: "cancelled",
+  INCONCLUSIVE: "inconclusive",
+  INVALID: "invalid",
+  NEGATIVE: "negative",
+  POSITIVE: "positive",
+  SUBSTITUTED: "substituted",
+} as const;
+export type DrugTestResult = (typeof DrugTestResult)[keyof typeof DrugTestResult];
