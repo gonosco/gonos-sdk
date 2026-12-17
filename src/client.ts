@@ -47,6 +47,33 @@ export interface GonosClientOptions {
   timeoutMs?: number;
   /** Custom fetch implementation. Default: globalThis.fetch. */
   fetchImpl?: typeof fetch;
+  /**
+   * Whether to follow HTTP redirects on API calls. Default ``false`` — a
+   * redirect on an API call to the Gonos endpoint is a sign something is
+   * wrong (DNS poisoning, stale base URL, HTTP→HTTPS misconfig) and the
+   * caller should see the 3xx rather than a silent follow. Exposed so a
+   * caller with an unusual proxy can opt in deliberately.
+   *
+   * **Same-origin only.** Even with ``followRedirects: true`` the SDK
+   * refuses a cross-origin redirect: ``fetch`` strips ``Authorization``
+   * and ``Cookie`` on cross-origin redirects but **not** ``X-API-Key``
+   * (the Gonos credential), so a silent follow would exfiltrate the key
+   * to the redirected origin. Cross-origin 3xx responses surface the
+   * status through the normal ``ApiError`` path. The opt-in is for
+   * an in-origin reverse proxy that emits a 3xx on its own routing
+   * table — not for a traffic-redirector pointing elsewhere.
+   */
+  followRedirects?: boolean;
+  /**
+   * Whether to send ``Cache-Control: no-store`` on every request. Default
+   * ``true``. A background-check response passing through a caching
+   * intermediary is a confidentiality problem even if the cache is
+   * private, because the integrator's deployment may not own the caching
+   * tier (CDN, corporate proxy, service mesh). The opt-out exists for
+   * fixture-replay test layers; in production there is no legitimate
+   * reason to turn it off.
+   */
+  noCache?: boolean;
 }
 
 interface RequestOptions {
@@ -136,6 +163,8 @@ export class GonosClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly followRedirects: boolean;
+  private readonly noCache: boolean;
 
   // Resource namespaces (mirror the Python SDK).
   readonly candidates: CandidatesResource;
@@ -176,6 +205,13 @@ export class GonosClient {
     this.baseUrl = configuredUrl.href.replace(/\/+$/, "");
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    // Selky item H: default-safe both ways. ``followRedirects`` stays off
+    // because a 3xx from the Gonos endpoint is a transport misconfiguration
+    // signal the caller should see; ``noCache`` stays on because a cached
+    // background-check response at any intermediary is a confidentiality
+    // leak the integrator may not own the cache tier to remediate.
+    this.followRedirects = opts.followRedirects ?? false;
+    this.noCache = opts.noCache ?? true;
 
     this.candidates = new CandidatesResource(this);
     this.checks = new ChecksResource(this);
@@ -227,20 +263,65 @@ export class GonosClient {
 
   private async sendRequest<T>(url: URL, opts: RequestOptions, signal: AbortSignal): Promise<T> {
     // Fetch normalizes header names case-insensitively. Set managed values
-    // after normalization so callers cannot introduce duplicate credentials.
+    // after normalization so callers cannot introduce duplicate credentials
+    // — or weaken the confidentiality posture by resetting Cache-Control.
     const headers = new Headers(opts.headers);
     headers.delete("Host");
     headers.set("X-API-Key", this.#apiKey);
     headers.set("Content-Type", "application/json");
     headers.set("Accept", "application/json");
-    const resp = await this.fetchImpl(url.toString(), {
-      method: opts.method ?? "GET",
-      headers,
-      // Do not forward API credentials or request bodies to redirected URLs.
-      redirect: "error",
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      signal,
-    });
+    if (this.noCache) {
+      headers.set("Cache-Control", "no-store");
+    }
+    const method = opts.method ?? "GET";
+    const requestBody = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
+    const origin = url.origin;
+    // Same-origin-only redirect follow when ``followRedirects: true``.
+    // Fetch's ``redirect: "follow"`` would silently chase cross-origin 3xx
+    // and forward ``X-API-Key`` to the redirected destination — undici
+    // strips only the three standard-named credential headers. Instead,
+    // use ``"manual"`` on the opt-in path and enforce same-origin here
+    // before the SDK repeats the request.
+    let currentUrl = url.toString();
+    let resp: Response;
+    const maxHops = 5;
+    for (let hop = 0; ; hop++) {
+      resp = await this.fetchImpl(currentUrl, {
+        method,
+        headers,
+        redirect: this.followRedirects ? "manual" : "error",
+        body: requestBody,
+        signal,
+      });
+      if (!this.followRedirects || resp.status < 300 || resp.status >= 400) {
+        break;
+      }
+      if (hop >= maxHops) {
+        throw new GonosError("Gonos API exceeded the maximum redirect depth (5).");
+      }
+      const location = resp.headers.get("Location");
+      if (!location) {
+        // 3xx without a Location — treat as a terminal response and let
+        // the normal error path surface the status.
+        break;
+      }
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(location, currentUrl);
+      } catch {
+        throw new GonosError("Gonos API returned a redirect with an unparseable Location.");
+      }
+      if (nextUrl.origin !== origin) {
+        // Refuse: the next hop is a different origin and the SDK's
+        // ``X-API-Key`` is not a standard-named credential header, so
+        // fetch would forward it on a ``redirect: "follow"`` — a silent
+        // credential leak. Surface the 3xx with an explicit error.
+        throw new GonosError(
+          `Gonos API returned a cross-origin redirect which the SDK refuses to follow (${resp.status} from ${origin} to ${nextUrl.origin}).`,
+        );
+      }
+      currentUrl = nextUrl.toString();
+    }
 
     if (resp.status === 204) {
       return {} as T;
