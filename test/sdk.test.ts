@@ -62,7 +62,7 @@ describe("GonosClient transport", () => {
     vi.useFakeTimers();
     try {
       const readBody = vi.fn(() => new Promise(() => {}));
-      const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>(() =>
+      const fetchImpl = vi.fn<typeof fetch>(() =>
         phase === "before headers"
           ? new Promise(() => {})
           : Promise.resolve(Object.assign(new Response("{}"), { json: readBody })),
@@ -83,7 +83,7 @@ describe("GonosClient transport", () => {
   it.each([null, "not JSON", "null", "[]", '"failure"', '{"detail":[],"error":503}'])(
     "keeps the 502 status and correlation ID for response %s",
     async (body) => {
-      const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
         new Response(body, { status: 502, headers: { "X-Correlation-ID": "ref-502" } }),
       );
       const client = new GonosClient({ apiKey: "gn_test_fixture", fetchImpl });
@@ -107,7 +107,7 @@ describe("GonosClient environment routing", () => {
     ["gn_test_fixture", "https://sandbox-api.gonos.co/", "https://sandbox-api.gonos.co"],
     ["legacy_fixture", "https://sandbox-api.gonos.co/", "https://sandbox-api.gonos.co"],
   ])("routes %s with configured URL %s", async (apiKey, baseUrl, expectedBaseUrl) => {
-    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(new Response(null, { status: 204 }));
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
     const client = new GonosClient({ apiKey, baseUrl, fetchImpl });
 
     await client.request({ path: "/api/v1/environment" });
@@ -124,7 +124,7 @@ describe("GonosClient environment routing", () => {
     keyPrefix, baseUrl, configuredOrigin, expectedBaseUrl, expectedMode,
   ) => {
     const apiKey = `${keyPrefix}fixture-secret`;
-    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>();
+    const fetchImpl = vi.fn<typeof fetch>();
 
     expect(() => new GonosClient({ apiKey, baseUrl, fetchImpl })).toThrow(EnvironmentMismatchError);
     try {

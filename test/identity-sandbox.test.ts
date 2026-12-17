@@ -19,7 +19,7 @@ const grant = {
 
 describe("Identity sandbox", () => {
   it("sends the setup and runtime contract through the normal client", async () => {
-    const fetchImpl = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>();
+    const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(Response.json({
       verification_id: verificationId, synthetic: true,
     }, { status: 201 }));
