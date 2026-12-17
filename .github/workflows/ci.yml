@@ -41,6 +41,14 @@ jobs:
         if: matrix.node == '24'
         run: npm run generate-statuses-check
 
+      - name: Typecheck sources AND tests
+        # ``tsconfig.json`` deliberately excludes the test/ directory
+        # from the shipped artifact; ``tsconfig.test.json`` layers a
+        # noEmit pass that covers both so a test file with a type
+        # error cannot ship silently. SDK Excellence A7 (#3436).
+        if: matrix.node == '24'
+        run: npm run typecheck
+
       - name: Build (regenerates api.ts from openapi.json)
         run: npm run build
 

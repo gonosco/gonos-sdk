@@ -36,6 +36,8 @@
     "prebuild": "npm run generate",
     "test": "vitest run",
     "pretest": "npm run generate",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "pretypecheck": "npm run generate",
     "lint": "eslint src",
     "generate": "openapi-typescript openapi.json -o src/api.ts",
     "generate-statuses": "node scripts/generate-statuses.mjs",
