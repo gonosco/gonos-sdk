@@ -44,6 +44,37 @@ const sdkUrl = pathToFileURL(workspace.resolve("@gonos/sdk")).href;
 const { GonosClient } = await import(sdkUrl);
 ```
 
+### Pinning in a monorepo
+
+Pin `@gonos/sdk` to an **exact** version in every workspace that depends on
+it, and audit regularly for drift across workspaces:
+
+```json
+// packages/provider-web/package.json
+"dependencies": { "@gonos/sdk": "0.7.0" }
+
+// packages/shared/package.json
+"dependencies": { "@gonos/sdk": "0.7.0" }
+```
+
+Avoid `"@gonos/sdk": "*"`, `"^0.7.0"`, or a `pnpm.overrides` / `resolutions`
+entry pinning one workspace to a stale version — a split like
+`provider-web` on `0.7.0` while `shared` lands on `0.6.2` means two
+different FCRA verification paths co-exist in the same deploy, and
+response-shape differences (OpenAPI fields, default-safe transport
+options) silently diverge between them. The SDK cannot prevent this; one
+cross-workspace audit catches it.
+
+A minimum healthy check for CI:
+
+```bash
+# Fail the build if more than one SDK version is installed.
+npm ls @gonos/sdk --all --json \
+  | jq -r '.. | .version? // empty' \
+  | sort -u \
+  | awk 'END { if (NR > 1) { print "multiple @gonos/sdk versions"; exit 1 } }'
+```
+
 ### API environment
 
 A `gn_test_` key defaults to `https://sandbox-api.gonos.co`. A `gn_live_`
