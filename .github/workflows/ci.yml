@@ -52,6 +52,16 @@ jobs:
       - name: Build (regenerates api.ts from openapi.json)
         run: npm run build
 
+      - name: Check tarball size against the published budget
+        # SDK Excellence A6 (#3435): fail-build regression gate for the
+        # published artifact. Budgets live in
+        # ``scripts/check-tarball-size.mjs`` with 15% headroom over the
+        # post-#146 baseline. Runs after build so ``dist/`` is current
+        # and before the consumer probe so a breach short-circuits the
+        # heavier install-test loop.
+        if: matrix.node == '24'
+        run: npm run check-tarball-size
+
       - name: Test
         if: matrix.node == '24'
         run: npm test
