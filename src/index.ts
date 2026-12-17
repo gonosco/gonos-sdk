@@ -31,6 +31,11 @@ export * from "./models.js";
 // hand-written models when you need field-level accuracy (e.g. which
 // fields are nullable, which are optional). See src/api-types.ts.
 export * from "./api-types.js";
+// Lifecycle status enums vendored from openapi.json's component
+// schemas (Selky item J — gonos#3477 Python mirror). Each export is
+// a value-and-type pair: ``CheckStatus.COMPLETED`` reads as the string
+// constant, and ``CheckStatus`` used as a type is the string union.
+export * from "./statuses.generated.js";
 export {
   verifyWebhookSignature,
   verifyIdentitySandboxWebhook,

@@ -32,6 +32,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check vendored lifecycle statuses are in sync with openapi.json
+        # Must run BEFORE build/test. ``prebuild`` regenerates ``api.ts``
+        # from openapi, but the vendored ``statuses.generated.ts`` is
+        # deliberately NOT auto-regenerated there — the committed file
+        # IS the contract, and this step enforces it. If this fails, run
+        # ``npm run generate-statuses`` locally and commit the diff.
+        if: matrix.node == '24'
+        run: npm run generate-statuses-check
+
       - name: Build (regenerates api.ts from openapi.json)
         run: npm run build
 

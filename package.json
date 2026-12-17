@@ -38,6 +38,8 @@
     "pretest": "npm run generate",
     "lint": "eslint src",
     "generate": "openapi-typescript openapi.json -o src/api.ts",
+    "generate-statuses": "node scripts/generate-statuses.mjs",
+    "generate-statuses-check": "node scripts/generate-statuses.mjs --check",
     "verify-package": "./scripts/verify-package.sh"
   },
   "engines": {
