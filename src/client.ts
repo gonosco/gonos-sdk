@@ -8,6 +8,7 @@
 
 import type { EnvironmentResponse } from "./api-types.js";
 import {
+  AmbiguousOutcomeError,
   ApiError,
   GonosError,
   EnvironmentMismatchError,
@@ -16,6 +17,17 @@ import {
   RequestTimeoutError,
   STATUS_TO_ERROR,
 } from "./errors.js";
+import {
+  DEFAULT_RETRY_POLICY,
+  type RetryPolicy,
+  UNCONDITIONAL_RETRY_METHODS,
+  computeBackoffMs,
+  parseRetryAfterMs,
+  shouldRetryResponse,
+  shouldRetryWrite,
+  sleep,
+  wouldExceedElapsed,
+} from "./_retry.js";
 import { AdverseActionsResource } from "./resources/adverse_actions.js";
 import { AnalyticsResource } from "./resources/analytics.js";
 import { BillingResource } from "./resources/billing.js";
@@ -74,6 +86,23 @@ export interface GonosClientOptions {
    * reason to turn it off.
    */
   noCache?: boolean;
+  /**
+   * Bounded retry policy for transient failures (ADR 0184). Defaults
+   * to ``DEFAULT_RETRY_POLICY`` (maxRetries=3, baseBackoffMs=500,
+   * maxElapsedMs=30_000).
+   *
+   * The SDK auto-retries ``GET``/``HEAD``/``OPTIONS`` on retriable
+   * statuses (408, 425, 429, 500, 502, 503, 504) and on transport
+   * errors. Writes retry only when the operation is in the vendored
+   * ``IDEMPOTENT_OPS`` set AND the caller supplied an
+   * ``Idempotency-Key`` header; a transport error on a non-retry-safe
+   * write raises ``AmbiguousOutcomeError`` so the integrator knows to
+   * check state before retrying. Full-jitter backoff honours
+   * ``Retry-After``.
+   *
+   * Pass ``{ maxRetries: 0, ... }`` to opt out.
+   */
+  retryPolicy?: RetryPolicy;
 }
 
 interface RequestOptions {
@@ -165,6 +194,7 @@ export class GonosClient {
   private readonly fetchImpl: typeof fetch;
   private readonly followRedirects: boolean;
   private readonly noCache: boolean;
+  private readonly retryPolicy: RetryPolicy;
 
   // Resource namespaces (mirror the Python SDK).
   readonly candidates: CandidatesResource;
@@ -212,6 +242,7 @@ export class GonosClient {
     // leak the integrator may not own the cache tier to remediate.
     this.followRedirects = opts.followRedirects ?? false;
     this.noCache = opts.noCache ?? true;
+    this.retryPolicy = opts.retryPolicy ?? DEFAULT_RETRY_POLICY;
 
     this.candidates = new CandidatesResource(this);
     this.checks = new ChecksResource(this);
@@ -240,31 +271,130 @@ export class GonosClient {
   }
 
   async request<T = unknown>(opts: RequestOptions): Promise<T> {
-    const url = requestUrl(this.baseUrl, opts.path);
+    const method = (opts.method ?? "GET").toUpperCase();
+    const resolvedPath = opts.path; // already absolute "/api/vN/..."
+    const policy = this.retryPolicy;
+
+    let elapsedMs = 0;
+    for (let attempt = 0; ; attempt++) {
+      // Per-attempt deadline covers BOTH the fetch AND the body parse
+      // — a hung ``resp.json()`` on a stalled transport must trip the
+      // timeout, not wait forever.
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new RequestTimeoutError(this.timeoutMs));
+          controller.abort();
+        }, this.timeoutMs);
+      });
+
+      let response: Response | undefined;
+      let transportError: unknown;
+      try {
+        response = await Promise.race([
+          this.fetchWithRedirects(resolvedPath, opts, controller.signal),
+          deadline,
+        ]);
+      } catch (err) {
+        transportError = err;
+      }
+
+      if (transportError !== undefined) {
+        clearTimeout(timer);
+        const isTransportError =
+          transportError instanceof TypeError ||
+          transportError instanceof RequestTimeoutError ||
+          (transportError instanceof Error &&
+            (transportError.name === "AbortError" ||
+              transportError.name === "TimeoutError"));
+        const isGonosRouting =
+          transportError instanceof GonosError &&
+          !(transportError instanceof RequestTimeoutError);
+        if (isGonosRouting) {
+          // Base-URL validation, cross-origin redirect refusal — the
+          // request never reached a safe retry boundary. Propagate as-is.
+          throw transportError;
+        }
+        if (!isTransportError) {
+          throw transportError;
+        }
+        const retrySafe =
+          UNCONDITIONAL_RETRY_METHODS.has(method) ||
+          shouldRetryWrite(method, resolvedPath, opts.headers ?? null);
+        if (retrySafe && attempt < policy.maxRetries) {
+          const backoffMs = computeBackoffMs(attempt, policy.baseBackoffMs, null);
+          if (!wouldExceedElapsed(elapsedMs, backoffMs, policy.maxElapsedMs)) {
+            await sleep(backoffMs);
+            elapsedMs += backoffMs;
+            continue;
+          }
+        }
+        // Non-retry-safe write, or budget exhausted: ambiguous.
+        // GETs re-raise the original transport error (no server state
+        // to be ambiguous about); writes wrap in AmbiguousOutcomeError.
+        if (UNCONDITIONAL_RETRY_METHODS.has(method)) {
+          throw transportError;
+        }
+        throw new AmbiguousOutcomeError(
+          `${method} ${resolvedPath}`,
+          transportError,
+        );
+      }
+
+      const resp = response!;
+      if (
+        attempt < policy.maxRetries &&
+        shouldRetryResponse(
+          method,
+          resolvedPath,
+          opts.headers ?? null,
+          resp.status,
+        )
+      ) {
+        const retryAfterMs = parseRetryAfterMs(
+          resp.headers.get("Retry-After"),
+        );
+        const backoffMs = computeBackoffMs(
+          attempt,
+          policy.baseBackoffMs,
+          retryAfterMs,
+        );
+        if (!wouldExceedElapsed(elapsedMs, backoffMs, policy.maxElapsedMs)) {
+          clearTimeout(timer);
+          // Drain the body so the connection can be reused (fetch
+          // leaks sockets if a non-consumed Response is discarded).
+          try {
+            await resp.arrayBuffer();
+          } catch {
+            // body already drained / stream closed — fine, we reissue
+          }
+          await sleep(backoffMs);
+          elapsedMs += backoffMs;
+          continue;
+        }
+      }
+      // Terminal attempt: parse the body under the same deadline so a
+      // stalled ``json()`` still trips the per-attempt timeout.
+      try {
+        return await Promise.race([this.parseResponse<T>(resp), deadline]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  private async fetchWithRedirects(
+    path: string,
+    opts: RequestOptions,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    const url = requestUrl(this.baseUrl, path);
     if (opts.query) {
       for (const [k, v] of Object.entries(opts.query)) {
         if (v !== undefined) url.searchParams.set(k, String(v));
       }
     }
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new RequestTimeoutError(this.timeoutMs));
-        controller.abort();
-      }, this.timeoutMs);
-    });
-    try {
-      return await Promise.race([this.sendRequest<T>(url, opts, controller.signal), deadline]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  private async sendRequest<T>(url: URL, opts: RequestOptions, signal: AbortSignal): Promise<T> {
-    // Fetch normalizes header names case-insensitively. Set managed values
-    // after normalization so callers cannot introduce duplicate credentials
-    // — or weaken the confidentiality posture by resetting Cache-Control.
     const headers = new Headers(opts.headers);
     headers.delete("Host");
     headers.set("X-API-Key", this.#apiKey);
@@ -274,14 +404,9 @@ export class GonosClient {
       headers.set("Cache-Control", "no-store");
     }
     const method = opts.method ?? "GET";
-    const requestBody = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
+    const requestBody =
+      opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
     const origin = url.origin;
-    // Same-origin-only redirect follow when ``followRedirects: true``.
-    // Fetch's ``redirect: "follow"`` would silently chase cross-origin 3xx
-    // and forward ``X-API-Key`` to the redirected destination — undici
-    // strips only the three standard-named credential headers. Instead,
-    // use ``"manual"`` on the opt-in path and enforce same-origin here
-    // before the SDK repeats the request.
     let currentUrl = url.toString();
     let resp: Response;
     const maxHops = 5;
@@ -301,61 +426,56 @@ export class GonosClient {
       }
       const location = resp.headers.get("Location");
       if (!location) {
-        // 3xx without a Location — treat as a terminal response and let
-        // the normal error path surface the status.
         break;
       }
       let nextUrl: URL;
       try {
         nextUrl = new URL(location, currentUrl);
       } catch {
-        throw new GonosError("Gonos API returned a redirect with an unparseable Location.");
+        throw new GonosError(
+          "Gonos API returned a redirect with an unparseable Location.",
+        );
       }
       if (nextUrl.origin !== origin) {
-        // Refuse: the next hop is a different origin and the SDK's
-        // ``X-API-Key`` is not a standard-named credential header, so
-        // fetch would forward it on a ``redirect: "follow"`` — a silent
-        // credential leak. Surface the 3xx with an explicit error.
         throw new GonosError(
           `Gonos API returned a cross-origin redirect which the SDK refuses to follow (${resp.status} from ${origin} to ${nextUrl.origin}).`,
         );
       }
       currentUrl = nextUrl.toString();
     }
+    return resp;
+  }
 
+  private async parseResponse<T>(resp: Response): Promise<T> {
     if (resp.status === 204) {
       return {} as T;
     }
-
     let body: unknown = {};
     try {
       body = await resp.json();
     } catch {
       // body wasn't JSON; surface status only
     }
-
     if (resp.ok) {
       return body as T;
     }
-
-    const data = body && typeof body === "object" && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
+    const data =
+      body && typeof body === "object" && !Array.isArray(body)
+        ? (body as Record<string, unknown>)
+        : {};
     const ErrorCls = STATUS_TO_ERROR[resp.status] ?? ApiError;
     const errOpts = {
       status_code: resp.status,
       error: optionalString(data.error) ?? "unknown",
       detail: optionalString(data.detail),
       error_code: optionalString(data.error_code),
-      correlation_id: optionalString(data.correlation_id) ?? resp.headers.get("X-Correlation-ID"),
-      // Passed through raw; ApiError narrows it, defaulting anything it does
-      // not recognize to "ops" so an unknown kind can never become displayable.
+      correlation_id:
+        optionalString(data.correlation_id) ??
+        resp.headers.get("X-Correlation-ID"),
       kind: optionalString(data.kind),
-      // #733 (0.1.1): preserve per-field validation errors and the
-      // one-line fix suggestion the API surfaces on 422s. 0.1.0 dropped
-      // both; callers that wanted "which field failed" had to regex
-      // ``detail`` or fall back to the low-level ``client.request``.
-      field_errors: Array.isArray(data.errors) ? (data.errors as FieldError[]) : null,
+      field_errors: Array.isArray(data.errors)
+        ? (data.errors as FieldError[])
+        : null,
       fix_suggestion: optionalString(data.fix_suggestion),
     };
     if (ErrorCls === RateLimitError) {
@@ -366,4 +486,5 @@ export class GonosClient {
     }
     throw new ErrorCls(errOpts);
   }
+
 }

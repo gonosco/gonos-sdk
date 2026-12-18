@@ -24,6 +24,7 @@
  */
 
 export { GonosClient, type GonosClientOptions, type GonosHealthResponse } from "./client.js";
+export { type RetryPolicy, DEFAULT_RETRY_POLICY } from "./_retry.js";
 export * from "./errors.js";
 export * from "./models.js";
 // Typed request/response aliases generated from openapi.json — the
