@@ -7,7 +7,7 @@ import {
   paginatedListAll,
   paginatedStream,
 } from "../_pagination.js";
-import type { CertificationResponse, CheckCreateBody, CheckResponse } from "../api-types.js";
+import type { CertificationResponse, CheckCreateBody, CheckListItem, CheckResponse } from "../api-types.js";
 import type { Paginated } from "../models.js";
 
 interface ChecksListParams {
@@ -112,8 +112,8 @@ export class ChecksResource extends BaseResource {
     return this.request<CheckResponse>({ method: "GET", path: `/checks/${encodeURIComponent(checkId)}` });
   }
 
-  list(params: ChecksListParams = {}): Promise<Paginated<CheckResponse>> {
-    return this.request<Paginated<CheckResponse>>({
+  list(params: ChecksListParams = {}): Promise<Paginated<CheckListItem>> {
+    return this.request<Paginated<CheckListItem>>({
       method: "GET",
       path: "/checks",
       query: {
@@ -125,14 +125,14 @@ export class ChecksResource extends BaseResource {
   }
 
   /** Walk every check page-by-page (ADR 0185). */
-  stream(params: ChecksListParams = {}): AsyncGenerator<CheckResponse> {
+  stream(params: ChecksListParams = {}): AsyncGenerator<CheckListItem> {
     return paginatedStream((p) => this.list(p), params);
   }
 
   /** Collect every check with an opt-in maxItems cap (ADR 0185). */
   listAll(
     params: ListAllParams & { status?: string } = {},
-  ): Promise<CheckResponse[]> {
+  ): Promise<CheckListItem[]> {
     return paginatedListAll((p) => this.list(p), params, "checks");
   }
 

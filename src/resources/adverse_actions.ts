@@ -6,6 +6,7 @@ import {
 } from "../_pagination.js";
 import type {
   AdverseActionCreateBody,
+  AdverseActionListItem,
   AdverseActionResponse,
 } from "../api-types.js";
 import type { Paginated } from "../models.js";
@@ -39,8 +40,8 @@ export class AdverseActionsResource extends BaseResource {
 
   list(
     params: { page?: number; per_page?: number } = {},
-  ): Promise<Paginated<AdverseActionResponse>> {
-    return this.request<Paginated<AdverseActionResponse>>({
+  ): Promise<Paginated<AdverseActionListItem>> {
+    return this.request<Paginated<AdverseActionListItem>>({
       method: "GET",
       path: "/adverse-actions",
       query: { page: params.page ?? 1, per_page: params.per_page ?? 25 },
@@ -50,12 +51,12 @@ export class AdverseActionsResource extends BaseResource {
   /** Walk every adverse action page-by-page (ADR 0185). */
   stream(
     params: { page?: number; per_page?: number } = {},
-  ): AsyncGenerator<AdverseActionResponse> {
+  ): AsyncGenerator<AdverseActionListItem> {
     return paginatedStream((p) => this.list(p), params);
   }
 
   /** Collect every adverse action with an opt-in maxItems cap (ADR 0185). */
-  listAll(params: ListAllParams = {}): Promise<AdverseActionResponse[]> {
+  listAll(params: ListAllParams = {}): Promise<AdverseActionListItem[]> {
     return paginatedListAll((p) => this.list(p), params, "adverse_actions");
   }
 
