@@ -2,8 +2,19 @@
 // `BaseResource.request`, not written into each path here.
 import { BaseResource } from "./base.js";
 import { GonosError } from "../errors.js";
+import {
+  type ListAllParams,
+  paginatedListAll,
+  paginatedStream,
+} from "../_pagination.js";
 import type { CertificationResponse, CheckCreateBody, CheckResponse } from "../api-types.js";
 import type { Paginated } from "../models.js";
+
+interface ChecksListParams {
+  page?: number;
+  per_page?: number;
+  status?: string;
+}
 
 /** Client parameters preserve the generated API body, except package may
  * default to standard. Purpose and the requesting party's certification
@@ -101,9 +112,7 @@ export class ChecksResource extends BaseResource {
     return this.request<CheckResponse>({ method: "GET", path: `/checks/${encodeURIComponent(checkId)}` });
   }
 
-  list(
-    params: { page?: number; per_page?: number; status?: string } = {},
-  ): Promise<Paginated<CheckResponse>> {
+  list(params: ChecksListParams = {}): Promise<Paginated<CheckResponse>> {
     return this.request<Paginated<CheckResponse>>({
       method: "GET",
       path: "/checks",
@@ -113,6 +122,18 @@ export class ChecksResource extends BaseResource {
         status: params.status,
       },
     });
+  }
+
+  /** Walk every check page-by-page (ADR 0185). */
+  stream(params: ChecksListParams = {}): AsyncGenerator<CheckResponse> {
+    return paginatedStream((p) => this.list(p), params);
+  }
+
+  /** Collect every check with an opt-in maxItems cap (ADR 0185). */
+  listAll(
+    params: ListAllParams & { status?: string } = {},
+  ): Promise<CheckResponse[]> {
+    return paginatedListAll((p) => this.list(p), params, "checks");
   }
 
   cancel(checkId: string): Promise<CheckResponse> {

@@ -1,6 +1,11 @@
 // Paths below are host-relative — `/api/v1` is applied by
 // `BaseResource.request`, not written into each path here.
 import { BaseResource } from "./base.js";
+import {
+  type ListAllParams,
+  paginatedListAll,
+  paginatedStream,
+} from "../_pagination.js";
 import type {
   CandidateCreateBody,
   CandidateListItem,
@@ -72,22 +77,21 @@ export class CandidatesResource extends BaseResource {
     });
   }
 
-  /** Fetch candidate pages on demand, starting at the requested page. */
-  async *stream(params: CandidateListParams = {}): AsyncGenerator<CandidateListItem> {
-    let page = params.page ?? 1;
-    while (true) {
-      const result = await this.list({ ...params, page });
-      yield* result.items;
-      if (!result.has_next) return;
-      page++;
-    }
+  /** Walk every candidate page-by-page (ADR 0185). */
+  stream(params: CandidateListParams = {}): AsyncGenerator<CandidateListItem> {
+    return paginatedStream((p) => this.list(p), params);
   }
 
-  /** Collect candidates across pages. Use stream() for incremental processing. */
-  async listAll(params: CandidateListParams = {}): Promise<CandidateListItem[]> {
-    const candidates: CandidateListItem[] = [];
-    for await (const candidate of this.stream(params)) candidates.push(candidate);
-    return candidates;
+  /**
+   * Collect candidates across pages with an opt-in maxItems cap
+   * (ADR 0185 — cap defaulted to 10_000, raises on overshoot).
+   * Pass ``maxItems: null`` to opt out when the data set is known
+   * to be bounded.
+   */
+  listAll(
+    params: ListAllParams & Omit<CandidateListParams, "page" | "per_page"> = {},
+  ): Promise<CandidateListItem[]> {
+    return paginatedListAll((p) => this.list(p), params, "candidates");
   }
 
   update(candidateId: string, fields: CandidateUpdateBody): Promise<CandidateResponse> {
