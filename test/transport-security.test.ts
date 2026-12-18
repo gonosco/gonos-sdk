@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
-import { GonosClient, GonosError } from "../src/index.js";
+import { ApiError, GonosClient, GonosError } from "../src/index.js";
 
 const DUMMY_KEY = "gn_test_synthetic_local_fixture";
 const listen = async (server: Server): Promise<string> => {
@@ -97,5 +97,101 @@ describe("credential-bearing HTTP transport", () => {
     } finally {
       await Promise.all([stop(origin), stop(target)]);
     }
+  });
+
+  describe("request-body PII is not echoed into error surfaces (A1 diagnostics)", () => {
+    const PII = {
+      SSN: "123-45-6789",
+      DOB: "1985-07-04",
+      EXTERNAL_ID: "pii-regression-7f3a9c-must-not-echo",
+    } as const;
+
+    const surfacesOf = (err: unknown): Record<string, string> => ({
+      "error.message": err instanceof Error ? err.message : String(err),
+      "JSON.stringify(error)": JSON.stringify(err),
+      "util.inspect(error)": inspect(err, { depth: null, showHidden: true }),
+      "error.stack": err instanceof Error ? err.stack ?? "" : "",
+    });
+    const findLeaks = (err: unknown, values: Record<string, string>): string[] => {
+      const hits: string[] = [];
+      for (const [label, s] of Object.entries(surfacesOf(err))) {
+        for (const [name, v] of Object.entries(values)) {
+          if (s.includes(v)) hits.push(`${label} contains ${name}`);
+        }
+      }
+      return hits;
+    };
+
+    it("sanity: findLeaks catches a deliberately-contaminated ApiError", () => {
+      // Prove the predicate has teeth. If someone weakens findLeaks later,
+      // this sanity test fails first — forcing the real-SDK test below to
+      // keep its falsifying power. (Mutation probe on client.ts itself is
+      // refused by the PII-leak-prevention hook, correctly: that edit would
+      // be indistinguishable from an actual regression.)
+      const leaky = new ApiError({
+        status_code: 400,
+        error: "validation_error",
+        detail: `SSN ${PII.SSN} with DOB ${PII.DOB} and external_id ${PII.EXTERNAL_ID} is invalid`,
+      });
+      const hits = findLeaks(leaky, PII);
+      expect(hits).toEqual(expect.arrayContaining([
+        expect.stringContaining("SSN"),
+        expect.stringContaining("DOB"),
+        expect.stringContaining("EXTERNAL_ID"),
+      ]));
+    });
+
+    it("the SDK does not echo request-body contents when the server returns a generic error", async () => {
+      let serverReceived = "";
+      const server = createServer((req, res) => {
+        const chunks: Buffer[] = [];
+        req.on("data", (c) => chunks.push(c));
+        req.on("end", () => {
+          serverReceived = Buffer.concat(chunks).toString("utf8");
+          res.writeHead(400, {
+            "content-type": "application/json",
+            "x-correlation-id": "pii-fixture",
+          });
+          res.end(JSON.stringify({
+            error: "validation_error",
+            detail: "Invalid applicant payload.",
+            error_code: "VALIDATION_FAILED",
+          }));
+        });
+      });
+      const url = await listen(server);
+      try {
+        const client = new GonosClient({ apiKey: DUMMY_KEY, baseUrl: url });
+        let caught: unknown;
+        try {
+          await client.request({
+            path: "/api/v1/candidates",
+            method: "POST",
+            body: {
+              ssn: PII.SSN,
+              dob: PII.DOB,
+              external_id: PII.EXTERNAL_ID,
+            },
+          });
+        } catch (e) {
+          caught = e;
+        }
+
+        // Non-vacuity guard: the SDK must have actually sent the PII on
+        // the wire. Without this, a wiring break could make findLeaks
+        // return empty for the wrong reason.
+        expect(serverReceived).toContain(PII.SSN);
+        expect(serverReceived).toContain(PII.EXTERNAL_ID);
+
+        expect(caught).toBeInstanceOf(ApiError);
+        const err = caught as ApiError;
+        expect(err.message).toContain("Invalid applicant payload.");
+        expect(err.correlation_id).toBe("pii-fixture");
+
+        expect(findLeaks(err, PII)).toEqual([]);
+      } finally {
+        await stop(server);
+      }
+    });
   });
 });
