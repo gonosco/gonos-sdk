@@ -12,7 +12,7 @@ import type {
 import type { Paginated } from "../models.js";
 
 /**
- * Params for ``client.adverse_actions.create()``.
+ * Params for ``client.adverseActions.create()``.
  *
  * @deprecated Prefer ``AdverseActionCreateBody`` (re-exported from
  * ``@gonos/sdk``). The generated spec type covers ``credit_score_disclosure``
@@ -57,7 +57,7 @@ export class AdverseActionsResource extends BaseResource {
 
   /** Collect every adverse action with an opt-in maxItems cap (ADR 0185). */
   listAll(params: ListAllParams = {}): Promise<AdverseActionListItem[]> {
-    return paginatedListAll((p) => this.list(p), params, "adverse_actions");
+    return paginatedListAll((p) => this.list(p), params, "adverseActions");
   }
 
   finalize(actionId: string, params: { platform_decision: string }): Promise<AdverseActionResponse> {

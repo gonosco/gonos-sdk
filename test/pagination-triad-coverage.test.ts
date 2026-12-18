@@ -90,12 +90,12 @@ describe("pagination triad wired on every list-returning resource", () => {
     expect(ids).toEqual(["cs_1"]);
   });
 
-  test("adverse_actions.stream walks pages", async () => {
+  test("adverseActions.stream walks pages", async () => {
     const client = makeClient([
       page([{ id: "aa_1" }], 1, 1),
     ]);
     const ids: string[] = [];
-    for await (const a of client.adverse_actions.stream())
+    for await (const a of client.adverseActions.stream())
       ids.push((a as { id: string }).id);
     expect(ids).toEqual(["aa_1"]);
   });

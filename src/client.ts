@@ -196,12 +196,15 @@ export class GonosClient {
   private readonly noCache: boolean;
   private readonly retryPolicy: RetryPolicy;
 
-  // Resource namespaces (mirror the Python SDK).
+  // Resource namespaces. Each has a Python-SDK counterpart under the same
+  // name modulo case — the TS SDK uses camelCase for multi-word namespaces
+  // (``adverseActions``, ``identitySandbox``) and Python uses snake_case
+  // (``adverse_actions``, ``identity_sandbox``). See ADR 0187.
   readonly candidates: CandidatesResource;
   readonly checks: ChecksResource;
   readonly consent: ConsentResource;
   readonly reports: ReportsResource;
-  readonly adverse_actions: AdverseActionsResource;
+  readonly adverseActions: AdverseActionsResource;
   readonly webhooks: WebhooksResource;
   readonly disputes: DisputesResource;
   readonly billing: BillingResource;
@@ -248,7 +251,7 @@ export class GonosClient {
     this.checks = new ChecksResource(this);
     this.consent = new ConsentResource(this);
     this.reports = new ReportsResource(this);
-    this.adverse_actions = new AdverseActionsResource(this);
+    this.adverseActions = new AdverseActionsResource(this);
     this.webhooks = new WebhooksResource(this);
     this.disputes = new DisputesResource(this);
     this.billing = new BillingResource(this);

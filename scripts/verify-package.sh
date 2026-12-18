@@ -31,6 +31,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
+echo "==> Verifying committed openapi.json matches gonos main (ADR 0187)"
+# Byte-level sync check. gonos is a private repo so the Contents API
+# needs an auth token. Pass OPENAPI_SYNC_OFFLINE=1 to skip deliberately
+# (e.g. a publish from an environment that can't reach api.github.com);
+# the skip is recorded in the publish log.
+if [ "${OPENAPI_SYNC_OFFLINE:-}" = "1" ]; then
+  node "$PKG_DIR/scripts/verify-openapi-sync.mjs" --offline
+else
+  node "$PKG_DIR/scripts/verify-openapi-sync.mjs"
+fi
+
 echo "==> Building"
 npm run build --silent
 

@@ -6,7 +6,7 @@ API. Mirrors the Python SDK shape so docs and examples translate 1:1.
 ## Status
 
 Typed resource namespaces (`client.candidates`, `client.checks`,
-`client.consent`, `client.reports`, `client.adverse_actions`,
+`client.consent`, `client.reports`, `client.adverseActions`,
 `client.disputes`, `client.webhooks`, `client.billing`, `client.analytics`,
 `client.exports`, `client.usage`) mirror the Python SDK 1:1, alongside the
 typed error hierarchy and request lifecycle. For endpoints not yet wrapped by
@@ -476,6 +476,22 @@ catch (err) {
 | 502 | BadGatewayError | Upstream provider — retry |
 | 503 | ServiceUnavailableError | Honor Retry-After |
 | 504 | GatewayTimeoutError | Upstream provider timeout |
+
+## Versioning + deprecation policy
+
+- **Major (X.0.0)** — breaking changes. Signatures, return types, method
+  or resource names can change. The CHANGELOG lists each break with a
+  one-line migration.
+- **Minor (0.X.0)** — additive only: new methods, new optional params,
+  new exported types.
+- **Patch (0.0.X)** — bug fixes only. Return types and method names
+  stay the same.
+
+No in-SDK deprecation alias before 1.0. The pre-1.0 release cadence is
+too short for `@deprecated` JSDoc to reach an integrator who isn't
+reading the SDK code between upgrades — the CHANGELOG at upgrade time
+is where the signal lands. ADR 0187 on the gonos repo is canonical;
+``docs/SDK_VERSIONING.md`` there is the day-to-day reference.
 
 ## Building
 
