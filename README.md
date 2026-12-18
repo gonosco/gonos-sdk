@@ -168,6 +168,19 @@ freshness**, which a signature check alone does not: without it, a captured
 request body replays against your endpoint indefinitely with a permanently
 valid signature.
 
+## Security
+
+API keys and webhook signing secrets belong on your server or a trusted
+server-side edge runtime — never in browser JavaScript, mobile bundles,
+client-side env vars (`NEXT_PUBLIC_*`, `VITE_*`), application logs or
+public issues. The constructor validates host+scheme and refuses cross-origin
+redirects on credential-bearing requests; the SDK composes error messages
+from server-returned fields only, so request bodies (SSN, DOB, external id)
+do not surface in `ApiError`.
+
+To report a vulnerability or review the full disclosure flow, see
+[SECURITY.md](SECURITY.md). Do not file public issues for security bugs.
+
 ## Quick start (server-side)
 
 Use a sandbox key with synthetic applicant data. A background check requires

@@ -12,6 +12,12 @@ body:
       value: |
         Thanks for taking the time. Concrete details make triage fast.
 
+        **Never paste API keys (`gn_live_*`, `gn_test_*`) or webhook signing
+        secrets (`whsec_*`) in this issue.** If a key reached a log you want
+        to share, rotate it first and redact before pasting. Public issues
+        are not the channel for security reports — see
+        https://github.com/gonosco/gonos-sdk/blob/main/SECURITY.md.
+
   - type: input
     id: version
     attributes:
