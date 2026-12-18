@@ -1,5 +1,76 @@
 # Changelog
 
+## Unreleased
+
+**Next release is 0.9.0 (semver-major).** Three breaking changes ship
+together; one consolidated migration list below, per the hard-break
+policy in [`docs/SDK_VERSIONING.md`](https://github.com/gonosco/gonos/blob/main/docs/SDK_VERSIONING.md)
+(canonical) and ADR 0187.
+
+### Breaking
+
+- **Pagination triad (ADR 0185).** Every `list()` returns
+  `Paginated<T>`, not a bare array. `stream()` is an
+  `AsyncGenerator<T>` that walks pages lazily. `listAll()` collects
+  with a default `maxItems = 10_000` cap that throws once exceeded.
+  Migration: read `.items` off the paginated result; replace bare-array
+  iteration with `for await (const x of client.X.stream())` or
+  `await client.X.listAll({ maxItems: null })` to opt out of the cap
+  if you were relying on unbounded collection. Covers `candidates`,
+  `checks`, `disputes`, `consent`, `adverseActions`, `exports`,
+  `webhooks`.
+
+- **List method item types (ADR 0186).** Four `list()` methods now
+  type to the server's per-operation list-item schema, not the detail
+  schema:
+
+  | Resource | Was | Now |
+  |---|---|---|
+  | `checks.list()` | `Paginated<CheckResponse>` | `Paginated<CheckListItem>` |
+  | `disputes.list()` | `Paginated<DisputeResponse>` | `Paginated<OrgDisputeListItem>` |
+  | `consent.list()` | `Paginated<ConsentSessionResponse>` | `Paginated<ConsentSessionListItem>` |
+  | `adverseActions.list()` | `Paginated<AdverseActionResponse>` | `Paginated<AdverseActionListItem>` |
+
+  Migration: if you read a detail-only field off a list item, fetch
+  the detail via `client.X.get(id)`. **§1681m(a)/(b) adverse-action
+  flows specifically:** the list item no longer carries
+  `adverse_reasons` or `pre_notice_delivery`. Always call
+  `client.adverseActions.get(id)` before `finalize()` or
+  `resend_pre_notice()` — the bounce / delivery-status signal is
+  detail-only, and acting on a list item would mean finalizing against
+  an unverified delivery.
+
+- **Resource namespace rename (ADR 0187).** `client.adverse_actions`
+  → `client.adverseActions`. One identifier changes at every call
+  site. No compat alias; the SDK is pre-1.0 and the migration cost is
+  smaller than the carrying cost of a second surface. Python stays
+  `client.adverse_actions` — idiomatic per language.
+
+### Added
+
+- **`scripts/verify-openapi-sync.mjs`** — pre-publish gate that
+  byte-compares the committed `openapi.json` against gonos main's
+  current spec via the GitHub Contents API. Wired into
+  `scripts/verify-package.sh` so a publish against a stale snapshot
+  fails before the tarball is minted. Requires `GITHUB_TOKEN` (gonos
+  is private); `--offline` or `OPENAPI_SYNC_OFFLINE=1` skips.
+
+- **Contract guard** (`test/list-item-schemas.test.ts`) — walks every
+  `list()` method and asserts its declared item type matches
+  `openapi.json`'s emitted `PaginatedResponse_X_` schema. A new
+  paginated resource missing from the contract list reds the test.
+
+- **Versioning + deprecation policy** section in `README.md` pointing
+  at the canonical `docs/SDK_VERSIONING.md` on gonos.
+
+### Not deprecated
+
+The granular path (`candidates.create()` → `checks.create()` →
+`consent.create()` → `checks.submit()`) remains fully supported — see
+ADR 0188 (Python side) for the two-path design. Integrators needing
+per-step control over candidate inspection or binding a new consent
+session to an existing check row should keep using it.
+
 ## 0.8.0
 
 - **BREAKING CHANGE:** drop `paths`, `operations`, `ResponseBody` and
