@@ -12,7 +12,7 @@
  * Reference impl shipped first on `WebhooksResource` (gonos-sdk#156)
  * and is replicated here as a shared helper so the 5 other
  * already-paginated resources (`checks`, `disputes`, `consent`,
- * `adverse_actions`, `exports`) plus `candidates` get the same
+ * `adverseActions`, `exports`) plus `candidates` get the same
  * behaviour with ~3 lines each instead of ~30.
  */
 
