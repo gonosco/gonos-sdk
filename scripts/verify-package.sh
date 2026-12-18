@@ -161,7 +161,14 @@ cat > tsconfig.json <<'TSCONFIG'
 }
 TSCONFIG
 cat > probe.ts <<'PROBE'
-import { ErrorCode, GonosClient, type GonosErrorCode, type components, type paths } from "@gonos/sdk";
+import {
+  ErrorCode,
+  GonosClient,
+  type CertificationResponse,
+  type DashboardResponse,
+  type GonosErrorCode,
+  type components,
+} from "@gonos/sdk";
 const client: GonosClient = new GonosClient({ apiKey: "gn_test_verify" });
 void client.consent.create({
   candidate_id: "candidate",
@@ -173,7 +180,12 @@ void client.consent.create({
 const code: GonosErrorCode = ErrorCode.DISCLOSURE_VERSION_UNKNOWN;
 void code;
 // These are compile-only synthetic fixtures, not authorized check requests.
-void client.checks.getCertification("employment").then(c => c.text);
+// This specific call is the one ADR 0182 named as the failure mode when
+// paths/operations were stripped via @internal + stripInternal — the
+// resolved type collapsed to `never` and `.text` reported "Property 'text'
+// does not exist on type 'never'". Keeping the smoke here so a future
+// regression reintroduces that failure visibly.
+void client.checks.getCertification("employment").then((c: CertificationResponse) => c.text);
 void client.checks.create({
   candidate_id: "candidate", permissible_purpose: "employment",
   purpose_certification: true, certification_text_hash: "synthetic-hash",
@@ -187,9 +199,11 @@ const adjudications = { items: [], total: 0 } satisfies Schemas["AdjudicationDec
 const purposes = { items: [], total: 0, total_checks: 0 } satisfies Schemas["PurposeBreakdownResponse"];
 const webhooks = { items: [], total: 0 } satisfies Schemas["SandboxWebhookListResponse"];
 const trends = { items: [], total: 0 } satisfies Schemas["TrendsResponse"];
+// Cover the aliased return types from ADR 0183 — if the strip ever reaches
+// too far and drops a component the aliases depend on, these fail here.
+const dashboard: DashboardResponse = {} as DashboardResponse;
 const timeseries = { items: [], total: 0 } satisfies Awaited<ReturnType<typeof client.analytics.get_timeseries>>;
-const verifiedDomains: keyof paths = "/api/v2/verified-domains";
-void [adjudications, purposes, webhooks, trends, timeseries, verifiedDomains];
+void [adjudications, purposes, webhooks, trends, dashboard, timeseries];
 PROBE
 # Resolved under NodeNext rather than the package's own "Bundler" setting:
 # consumers get NodeNext, and it is stricter about exports-map correctness.

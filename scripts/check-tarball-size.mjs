@@ -26,14 +26,18 @@ import { dirname, resolve } from "node:path";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..");
 
-// Budgets set from the post-#146 baseline (2026-12-17):
-//   packed:   298,190 bytes  →  budget 343,000 (+15%)
-//   unpacked: 3,058,369 bytes →  budget 3,517,000 (+15%)
-//   files:        48         →  budget 55
+// Budgets set from the post-ADR-0183 baseline (2026-12-17):
+//   packed:     176,409 bytes  →  budget   203,000 (+15%)
+//   unpacked:   881,399 bytes  →  budget 1,014,000 (+15%)
+//   files:           48        →  budget        55
+// ADR 0183 strip (paths + operations out of the shipped api.ts) cut
+// unpacked from 3,058,369 → 881,399 (-71.2%) and packed from 298,190 →
+// 176,409 (-40.8%).
+//
 // A drop below the budget is fine — the gate only fails on overshoot.
 // Update deliberately with a commit message that names what grew and why.
-const BUDGET_PACKED_BYTES = 343_000;
-const BUDGET_UNPACKED_BYTES = 3_517_000;
+const BUDGET_PACKED_BYTES = 203_000;
+const BUDGET_UNPACKED_BYTES = 1_014_000;
 const BUDGET_FILES = 55;
 
 function packDryRun() {

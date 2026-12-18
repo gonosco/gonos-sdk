@@ -1,11 +1,11 @@
-import type { ResponseBody } from "../api-types.js";
+import type { UsageSummaryResponse } from "../api-types.js";
 import { BaseResource } from "./base.js";
 
 export class UsageResource extends BaseResource {
   /** Aggregated usage for a YYYY-MM billing period. Defaults to the current period. */
   getSummary(
     params: { billing_period?: string } = {},
-  ): Promise<ResponseBody<"/api/v1/usage/summary", "get">> {
+  ): Promise<UsageSummaryResponse> {
     return this.request({ method: "GET", path: "/usage/summary", query: params });
   }
 

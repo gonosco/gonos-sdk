@@ -39,7 +39,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "pretypecheck": "npm run generate",
     "lint": "eslint src",
-    "generate": "openapi-typescript openapi.json -o src/api.ts",
+    "generate": "openapi-typescript openapi.json -o src/api.ts && node scripts/strip-paths-operations.mjs",
     "generate-statuses": "node scripts/generate-statuses.mjs",
     "generate-statuses-check": "node scripts/generate-statuses.mjs --check",
     "check-tarball-size": "node scripts/check-tarball-size.mjs",

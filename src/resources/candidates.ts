@@ -4,10 +4,10 @@ import { BaseResource } from "./base.js";
 import type {
   CandidateCreateBody,
   CandidateListItem,
+  CandidateListPage,
   CandidateResponse,
   CandidateUpdateBody,
-  paths,
-  ResponseBody,
+  components,
 } from "../api-types.js";
 
 /**
@@ -24,12 +24,28 @@ import type {
  */
 export type CandidateCreateParams = CandidateCreateBody;
 
-type CandidateListQuery = NonNullable<paths["/api/v1/candidates"]["get"]["parameters"]["query"]>;
-type CandidateListPage = ResponseBody<"/api/v1/candidates", "get">;
-
-export type CandidateListParams = {
-  [Key in keyof CandidateListQuery]: Exclude<CandidateListQuery[Key], null>;
-};
+/**
+ * Query parameters accepted by ``GET /api/v1/candidates``. Hand-written
+ * from the openapi spec (ADR 0183) because ``paths`` is no longer
+ * reachable from the shipped type graph. Null-wrapped fields are flattened
+ * — an unset filter is ``undefined``, not ``null``.
+ */
+export interface CandidateListParams {
+  /** Filter by external ID. */
+  external_id?: string;
+  /** Filter candidates created at or after this ISO 8601 timestamp. */
+  created_after?: string;
+  /** Filter candidates created at or before this ISO 8601 timestamp. */
+  created_before?: string;
+  /** Field to sort by. Default ``created_at``. */
+  sort_by?: components["schemas"]["CandidateSortField"];
+  /** Sort order. Default ``desc``. */
+  sort_order?: "asc" | "desc";
+  /** 1-indexed page number. Default 1, max 400. */
+  page?: number;
+  /** Items per page. Default 50, max 100. */
+  per_page?: number;
+}
 
 export class CandidatesResource extends BaseResource {
   create(
