@@ -41,6 +41,8 @@
     "generate": "openapi-typescript openapi.json -o src/api.ts && node scripts/strip-paths-operations.mjs",
     "generate-statuses": "node scripts/generate-statuses.mjs",
     "generate-statuses-check": "node scripts/generate-statuses.mjs --check",
+    "generate-idempotent-ops": "node scripts/generate-idempotent-ops.mjs",
+    "generate-idempotent-ops-check": "node scripts/generate-idempotent-ops.mjs --check",
     "check-tarball-size": "node scripts/check-tarball-size.mjs",
     "verify-package": "./scripts/verify-package.sh"
   },

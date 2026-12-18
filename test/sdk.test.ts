@@ -46,6 +46,13 @@ function mockClient(responder: (call: RecordedCall) => MockResponse) {
     apiKey: "gn_test_abc",
     baseUrl: "https://api.example.com",
     fetchImpl,
+    // ADR 0184 made ``maxRetries=3`` the default, so a mock responder
+    // that returns the same retriable status on every call now produces
+    // 4 fetches (initial + 3 retries) rather than 1. These tests assert
+    // the pre-retry single-shot semantics (status mapping, header
+    // parsing, timeout behaviour) and deliberately opt out — the retry
+    // behaviour itself is covered by ``retry-loop-integration.test.ts``.
+    retryPolicy: { maxRetries: 0, baseBackoffMs: 1, maxElapsedMs: 30_000 },
   });
   return { client, calls };
 }
@@ -67,7 +74,7 @@ describe("GonosClient transport", () => {
           ? new Promise(() => {})
           : Promise.resolve(Object.assign(new Response("{}"), { json: readBody })),
       );
-      const client = new GonosClient({ apiKey: "gn_test_fixture", timeoutMs: 20, fetchImpl });
+      const client = new GonosClient({ apiKey: "gn_test_fixture", timeoutMs: 20, fetchImpl, retryPolicy: { maxRetries: 0, baseBackoffMs: 1, maxElapsedMs: 30_000 } });
       const request = client.request({ path: "/api/v1/environment" });
       const result = expect(request).rejects.toBeInstanceOf(RequestTimeoutError);
 
@@ -86,7 +93,7 @@ describe("GonosClient transport", () => {
       const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
         new Response(body, { status: 502, headers: { "X-Correlation-ID": "ref-502" } }),
       );
-      const client = new GonosClient({ apiKey: "gn_test_fixture", fetchImpl });
+      const client = new GonosClient({ apiKey: "gn_test_fixture", fetchImpl, retryPolicy: { maxRetries: 0, baseBackoffMs: 1, maxElapsedMs: 30_000 } });
       await expect(client.request({ path: "/api/v1/environment" })).rejects.toMatchObject({
         name: BadGatewayError.name,
         status_code: 502,
