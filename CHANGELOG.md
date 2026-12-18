@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - **BREAKING CHANGE:** drop `paths`, `operations`, `ResponseBody` and
   `RequestBody` from the public type surface (ADR 0183). The named aliases
