@@ -1,11 +1,11 @@
 import { BaseResource } from "./base.js";
 import type {
-  ResponseBody,
   WebhookDeliveryListResponse,
   WebhookDeliveryPage,
   WebhookDeliveryResponse,
   WebhookEndpointCreateBody,
   WebhookEndpointCreateResponse,
+  WebhookEndpointPage,
   WebhookEndpointResponse,
   WebhookEndpointUpdateBody,
   WebhookEventPage,
@@ -34,7 +34,7 @@ export class WebhooksResource extends BaseResource {
 
   /** Requires the `webhooks:read` API key scope. */
   async list(): Promise<WebhookEndpointResponse[]> {
-    const data = await this.request<ResponseBody<"/api/v1/webhooks", "get"> | WebhookEndpointResponse[]>({
+    const data = await this.request<WebhookEndpointPage | WebhookEndpointResponse[]>({
       method: "GET",
       path: "/webhooks",
     });

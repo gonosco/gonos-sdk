@@ -2,7 +2,7 @@
 // `BaseResource.request`, not written into each path here.
 import { BaseResource } from "./base.js";
 import { GonosError } from "../errors.js";
-import type { CheckCreateBody, CheckResponse, ResponseBody } from "../api-types.js";
+import type { CertificationResponse, CheckCreateBody, CheckResponse } from "../api-types.js";
 import type { Paginated } from "../models.js";
 
 /** Client parameters preserve the generated API body, except package may
@@ -48,7 +48,7 @@ export class ChecksResource extends BaseResource {
   /** Read the canonical certification text and hash to present to the authorized requesting party.
    * Fetching this text is not itself a certification. Store the affirmative decision separately.
    */
-  getCertification(purpose: CheckCreateBody["permissible_purpose"]): Promise<ResponseBody<"/api/v1/certifications/{purpose}", "get">> {
+  getCertification(purpose: CheckCreateBody["permissible_purpose"]): Promise<CertificationResponse> {
     return this.request({ method: "GET", path: `/certifications/${encodeURIComponent(purpose)}` });
   }
 

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **BREAKING CHANGE:** drop `paths`, `operations`, `ResponseBody` and
+  `RequestBody` from the public type surface (ADR 0183). The named aliases
+  in `api-types.ts` are the only typed way to describe a response or
+  request body; `components["schemas"]["..."]` remains available for shapes
+  without an alias. Published tarball drops from 3,058 KB unpacked to
+  881 KB (-71.2%). Migration for consumers who imported `paths` or
+  `operations`: `npx openapi-typescript openapi.json -o my-raw-types.ts`
+  against the spec shipped in this repo. Nine new return-type aliases
+  exported (`CertificationResponse`, `DashboardResponse`, `TimeseriesResponse`,
+  `CandidateListPage`, `WebhookEndpointPage`, `UsageSummaryResponse`,
+  `WebhookDeliveryListResponse`, `WebhookReplayResponse`, `EnvironmentResponse`).
+
 - **Breaking:** require an explicit permissible purpose and affirmative
   certification when creating checks; require the canonical certification hash
   for employment. Add `checks.getCertification()` and document the separate

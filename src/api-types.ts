@@ -2,24 +2,28 @@
  * Typed convenience aliases over the auto-generated ``api.ts``.
  *
  * ``api.ts`` is emitted by ``openapi-typescript`` from the committed
- * ``openapi.json`` (run ``make sdk-api-types`` from the repo root). It's the
- * full path × method × schema graph — 100% accurate but verbose to consume:
- *
- *     paths["/api/v1/candidates"]["post"]["requestBody"]["content"]["application/json"]
+ * ``openapi.json`` (run ``make sdk-api-types`` from the repo root) and
+ * post-processed by ``scripts/strip-paths-operations.mjs`` to drop
+ * ``paths`` and ``operations`` from the shipped type graph (ADR 0183).
+ * What remains is the ``components`` tree — the full schema catalog,
+ * reachable as ``components["schemas"]["..."]``.
  *
  * The aliases below wrap that in short names an integrator can import
  * directly:
  *
  *     import type { CandidateCreateBody, CandidateResponse } from "@gonos/sdk";
  *
- * If a shape you need isn't aliased yet, reach into ``paths`` / ``components``
- * yourself — the raw types are also re-exported from the package root.
+ * If a shape you need isn't aliased yet, reach into ``components``
+ * yourself — the raw tree is also re-exported from the package root.
+ * If you need the raw path × method × schema graph (e.g. to generate
+ * your own typed client), run ``npx openapi-typescript openapi.json``
+ * against the spec committed in this repo.
  */
 
-import type { components, paths } from "./api.js";
+import type { components } from "./api.js";
 
-/** Full path × method × schema graph from openapi.json. */
-export type { paths, components } from "./api.js";
+/** OpenAPI component schema catalog. Prefer the named aliases below. */
+export type { components } from "./api.js";
 
 // ---------------------------------------------------------------------------
 // Reusable schema aliases — pull the most common request/response shapes.
@@ -69,10 +73,10 @@ export type WebhookDeliveryPage = Schemas["PaginatedResponse_WebhookDeliveryList
 export type WebhookDeliveryResponse = Schemas["WebhookDeliveryResponse"];
 export type WebhookVerifyResponse = Schemas["WebhookVerifyResponse"];
 export type WebhookTestResponse = Schemas["WebhookTestResponse"];
-export type WebhookDeliveryListResponse = ResponseBody<"/api/v1/webhooks/deliveries", "get">;
-export type WebhookReplayResponse = ResponseBody<"/api/v1/webhooks/deliveries/{delivery_id}/replay", "post">;
+export type WebhookDeliveryListResponse = Schemas["PaginatedResponse_WebhookDeliveryListItem_"];
+export type WebhookReplayResponse = Schemas["StatusResponse"];
 
-export type EnvironmentResponse = ResponseBody<"/api/v1/environment", "get">;
+export type EnvironmentResponse = Schemas["EnvironmentResponse"];
 
 /**
  * Every ``event_type`` value the API can emit on a webhook. Import into a
@@ -139,44 +143,22 @@ export type InvoiceResponse = Schemas["InvoiceResponse"];
 export type ErrorEnvelope = Schemas["ErrorResponse"];
 
 // ---------------------------------------------------------------------------
-// Path-level helpers. These are tiny generics for the common case where you
-// want the request body or a specific response of a single operation without
-// naming the schema separately (useful when the schema doesn't have a stable
-// name in ``components``).
+// Resource-method return types (ADR 0183). One alias per public resource
+// method return; resource files import these rather than reaching into
+// ``components["schemas"]["..."]`` with awkward openapi-generated names
+// like ``gonos__api__v1__certifications__CertificationResponse`` or
+// ``PaginatedResponse_CandidateListItem_``. The drift gate in
+// ``test/api-types-aliases.test.ts`` asserts every ``Schemas["..."]``
+// key below exists in the current spec.
 // ---------------------------------------------------------------------------
 
-/** Type of the ``application/json`` request body of a specific operation, e.g.
- *
- *     type Body = RequestBody<"/api/v1/candidates", "post">;
- */
-export type RequestBody<
-  Path extends keyof paths,
-  Method extends keyof paths[Path],
-> = paths[Path][Method] extends {
-  requestBody: { content: { "application/json": infer B } };
-}
-  ? B
-  : never;
-
-/** Type of the JSON response body of a specific operation at a given status
- * (default ``200``), e.g.
- *
- *     type Ok = ResponseBody<"/api/v1/candidates/{candidate_id}", "get">;
- *     type Created = ResponseBody<"/api/v1/candidates", "post", 201>;
- */
-export type ResponseBody<
-  Path extends keyof paths,
-  Method extends keyof paths[Path],
-  Status extends number = 200,
-> = paths[Path][Method] extends {
-  responses: infer R;
-}
-  ? Status extends keyof R
-    ? R[Status] extends { content: { "application/json": infer B } }
-      ? B
-      : never
-    : never
-  : never;
+export type CertificationResponse = Schemas["gonos__api__v1__certifications__CertificationResponse"];
+export type DashboardResponse = Schemas["DashboardResponse"];
+export type TimeseriesResponse = Schemas["TimeseriesResponse"];
+export type CandidateListPage = Schemas["PaginatedResponse_CandidateListItem_"];
+export type WebhookEndpointPage = Schemas["PaginatedResponse_WebhookEndpointResponse_"];
+/** ``/api/v1/usage/summary`` returns ``null`` for orgs with no billable usage this period. */
+export type UsageSummaryResponse = Schemas["UsageSummaryResponse"] | null;
 
 // Identity sandbox
 export type IdentitySandboxCreateRequest = Schemas["IdentitySandboxCreateRequest"];

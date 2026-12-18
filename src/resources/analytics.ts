@@ -1,16 +1,16 @@
-import type { ResponseBody } from "../api-types.js";
+import type { DashboardResponse, TimeseriesResponse } from "../api-types.js";
 import { BaseResource } from "./base.js";
 
 export class AnalyticsResource extends BaseResource {
   /** Current check, dispute, and review counters. */
-  get_dashboard(): Promise<ResponseBody<"/api/v1/analytics/dashboard", "get">> {
+  get_dashboard(): Promise<DashboardResponse> {
     return this.request({ method: "GET", path: "/analytics/dashboard" });
   }
 
   /** Daily check, dispute, and adverse-action counts for a date range. */
   get_timeseries(
     params: { from_date?: string; to_date?: string } = {},
-  ): Promise<ResponseBody<"/api/v1/analytics/timeseries", "get">> {
+  ): Promise<TimeseriesResponse> {
     return this.request({ method: "GET", path: "/analytics/timeseries", query: params });
   }
 
