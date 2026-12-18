@@ -1004,14 +1004,26 @@ describe("0.5.3 webhook resource expansion (gonos#3130)", () => {
       subscribes_to_all: false,
     };
     const endpoint = { id: "ep 1/x", ...input };
+    // ADR 0185 made webhooks.list() return the full Paginated<T>
+    // page rather than the bare items array; seed the full shape so
+    // the test matches the API contract.
+    const page = {
+      items: [endpoint],
+      total: 1,
+      page: 1,
+      per_page: 25,
+      pages: 1,
+      has_next: false,
+      has_prev: false,
+    };
     const { client, calls } = mockClient(({ method }) => {
       if (method === "POST") return { status: 201, body: endpoint };
       if (method === "DELETE") return { status: 204 };
-      return { status: 200, body: { items: [endpoint], total: 1 } };
+      return { status: 200, body: page };
     });
 
     expect(await client.webhooks.create(input)).toEqual(endpoint);
-    expect(await client.webhooks.list()).toEqual([endpoint]);
+    expect(await client.webhooks.list()).toEqual(page);
     await client.webhooks.delete(endpoint.id);
     expect(calls.map(({ method, url }) => [method, new URL(url).pathname])).toEqual([
       ["POST", "/api/v1/webhooks"],
