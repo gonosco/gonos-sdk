@@ -8,6 +8,7 @@ import {
 } from "../_pagination.js";
 import type {
   ConsentSessionCreateBody,
+  ConsentSessionListItem,
   ConsentSessionResponse,
   ConsentSessionResumeResponse,
   HostedConsentStatusResponse,
@@ -70,8 +71,8 @@ export class ConsentResource extends BaseResource {
 
   list(
     params: { page?: number; per_page?: number } = {},
-  ): Promise<Paginated<ConsentSessionResponse>> {
-    return this.request<Paginated<ConsentSessionResponse>>({
+  ): Promise<Paginated<ConsentSessionListItem>> {
+    return this.request<Paginated<ConsentSessionListItem>>({
       method: "GET",
       path: "/consent-sessions",
       query: { page: params.page ?? 1, per_page: params.per_page ?? 25 },
@@ -81,12 +82,12 @@ export class ConsentResource extends BaseResource {
   /** Walk every consent session page-by-page (ADR 0185). */
   stream(
     params: { page?: number; per_page?: number } = {},
-  ): AsyncGenerator<ConsentSessionResponse> {
+  ): AsyncGenerator<ConsentSessionListItem> {
     return paginatedStream((p) => this.list(p), params);
   }
 
   /** Collect every consent session with an opt-in maxItems cap (ADR 0185). */
-  listAll(params: ListAllParams = {}): Promise<ConsentSessionResponse[]> {
+  listAll(params: ListAllParams = {}): Promise<ConsentSessionListItem[]> {
     return paginatedListAll((p) => this.list(p), params, "consent");
   }
 }

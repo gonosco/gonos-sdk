@@ -44,10 +44,15 @@ export type CandidateListItem = Schemas["CandidateListItem"];
 // Checks
 export type CheckCreateBody = Schemas["CheckCreate"];
 export type CheckResponse = Schemas["CheckResponse"];
+/** Per-operation list-item for ``GET /api/v1/checks`` (ADR 0186). Narrower
+ * than :type:`CheckResponse` — fetch the detail via ``checks.get(id)``. */
+export type CheckListItem = Schemas["CheckListItem"];
 
 // Consent
 export type ConsentSessionCreateBody = Schemas["ConsentSessionCreate"];
 export type ConsentSessionResponse = Schemas["ConsentSessionResponse"];
+/** Per-operation list-item for ``GET /api/v1/consent-sessions`` (ADR 0186). */
+export type ConsentSessionListItem = Schemas["ConsentSessionListItem"];
 export type ConsentSigningAttempt = Schemas["ConsentSigningAttempt"];
 export type HostedConsentStatusResponse = Schemas["HostedConsentStatusResponse"];
 export type ConsentSessionResumeResponse = Schemas["ConsentSessionResumeResponse"];
@@ -58,10 +63,14 @@ export type ReportResponse = Schemas["ReportResponse"];
 // Adverse actions
 export type AdverseActionCreateBody = Schemas["AdverseActionCreate"];
 export type AdverseActionResponse = Schemas["AdverseActionResponse"];
+/** Per-operation list-item for ``GET /api/v1/adverse-actions`` (ADR 0186). */
+export type AdverseActionListItem = Schemas["AdverseActionListItem"];
 
 // Disputes
 export type DisputeCreateBody = Schemas["DisputeCreate"];
 export type DisputeResponse = Schemas["DisputeResponse"];
+/** Per-operation list-item for ``GET /api/v1/disputes`` (ADR 0186). */
+export type OrgDisputeListItem = Schemas["OrgDisputeListItem"];
 
 // Webhooks
 export type WebhookEndpointCreateBody = Schemas["WebhookEndpointCreate"];
