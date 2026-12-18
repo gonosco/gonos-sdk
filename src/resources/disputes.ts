@@ -1,6 +1,17 @@
 import { BaseResource } from "./base.js";
+import {
+  type ListAllParams,
+  paginatedListAll,
+  paginatedStream,
+} from "../_pagination.js";
 import type { DisputeCreateBody, DisputeResponse } from "../api-types.js";
 import type { Paginated } from "../models.js";
+
+interface DisputesListParams {
+  page?: number;
+  per_page?: number;
+  status?: string;
+}
 
 /**
  * Params for ``client.disputes.create()``.
@@ -18,9 +29,7 @@ import type { Paginated } from "../models.js";
 export type DisputeCreateParams = DisputeCreateBody;
 
 export class DisputesResource extends BaseResource {
-  list(
-    params: { page?: number; per_page?: number; status?: string } = {},
-  ): Promise<Paginated<DisputeResponse>> {
+  list(params: DisputesListParams = {}): Promise<Paginated<DisputeResponse>> {
     return this.request<Paginated<DisputeResponse>>({
       method: "GET",
       path: "/disputes",
@@ -30,6 +39,18 @@ export class DisputesResource extends BaseResource {
         status: params.status,
       },
     });
+  }
+
+  /** Walk every dispute page-by-page (ADR 0185). */
+  stream(params: DisputesListParams = {}): AsyncGenerator<DisputeResponse> {
+    return paginatedStream((p) => this.list(p), params);
+  }
+
+  /** Collect every dispute with an opt-in maxItems cap (ADR 0185). */
+  listAll(
+    params: ListAllParams & { status?: string } = {},
+  ): Promise<DisputeResponse[]> {
+    return paginatedListAll((p) => this.list(p), params, "disputes");
   }
 
   get(disputeId: string): Promise<DisputeResponse> {

@@ -1,4 +1,9 @@
 import { BaseResource } from "./base.js";
+import {
+  type ListAllParams,
+  paginatedListAll,
+  paginatedStream,
+} from "../_pagination.js";
 import type { ExportCreateBody, ExportResponse } from "../api-types.js";
 import type { Paginated } from "../models.js";
 
@@ -33,5 +38,17 @@ export class ExportsResource extends BaseResource {
       path: "/exports",
       query: { page: params.page ?? 1, per_page: params.per_page ?? 25 },
     });
+  }
+
+  /** Walk every export page-by-page (ADR 0185). */
+  stream(
+    params: { page?: number; per_page?: number } = {},
+  ): AsyncGenerator<ExportResponse> {
+    return paginatedStream((p) => this.list(p), params);
+  }
+
+  /** Collect every export with an opt-in maxItems cap (ADR 0185). */
+  listAll(params: ListAllParams = {}): Promise<ExportResponse[]> {
+    return paginatedListAll((p) => this.list(p), params, "exports");
   }
 }

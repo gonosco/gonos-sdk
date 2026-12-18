@@ -1,6 +1,11 @@
 // Paths below are host-relative — `/api/v1` is applied by
 // `BaseResource.request`, not written into each path here.
 import { BaseResource } from "./base.js";
+import {
+  type ListAllParams,
+  paginatedListAll,
+  paginatedStream,
+} from "../_pagination.js";
 import type {
   ConsentSessionCreateBody,
   ConsentSessionResponse,
@@ -71,5 +76,17 @@ export class ConsentResource extends BaseResource {
       path: "/consent-sessions",
       query: { page: params.page ?? 1, per_page: params.per_page ?? 25 },
     });
+  }
+
+  /** Walk every consent session page-by-page (ADR 0185). */
+  stream(
+    params: { page?: number; per_page?: number } = {},
+  ): AsyncGenerator<ConsentSessionResponse> {
+    return paginatedStream((p) => this.list(p), params);
+  }
+
+  /** Collect every consent session with an opt-in maxItems cap (ADR 0185). */
+  listAll(params: ListAllParams = {}): Promise<ConsentSessionResponse[]> {
+    return paginatedListAll((p) => this.list(p), params, "consent");
   }
 }

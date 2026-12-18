@@ -1,4 +1,9 @@
 import { BaseResource } from "./base.js";
+import {
+  type ListAllParams,
+  paginatedListAll,
+  paginatedStream,
+} from "../_pagination.js";
 import type {
   WebhookDeliveryListResponse,
   WebhookDeliveryPage,
@@ -55,58 +60,16 @@ export class WebhooksResource extends BaseResource {
     });
   }
 
-  /**
-   * Walk webhook endpoints page-by-page, yielding each item as it
-   * arrives. Starts at `params.page ?? 1`, stops when the server
-   * reports `has_next: false`. Cancellation via the caller's
-   * `break` — one page in flight at a time, so breaking mid-
-   * iteration never leaves a prefetch in-flight.
-   *
-   * Composes with ADR 0184: each page's fetch gets its own retry
-   * budget (`maxElapsedMs` resets per page).
-   */
-  async *stream(
+  /** Walk webhook endpoints page-by-page via the shared paginator. */
+  stream(
     params: { page?: number; per_page?: number } = {},
   ): AsyncGenerator<WebhookEndpointResponse> {
-    let page = params.page ?? 1;
-    while (true) {
-      const result = await this.list({ ...params, page });
-      yield* result.items;
-      if (!result.has_next) return;
-      page++;
-    }
+    return paginatedStream((p) => this.list(p), params);
   }
 
-  /**
-   * Collect every webhook endpoint into a single array.
-   *
-   * `maxItems` (default 10_000) caps the collection — on overshoot
-   * the method raises with the already-collected prefix available
-   * on the error's `collected` field. Pass `maxItems: null` to opt
-   * out when the data set is known to be bounded.
-   *
-   * No global deadline across pages: ADR 0184's `maxElapsedMs`
-   * resets per page, so `listAll()` can spend up to
-   * `pages × maxElapsedMs` cumulative. Callers needing a wall-clock
-   * bound use `stream()` with their own timer.
-   */
-  async listAll(
-    params: { page?: number; per_page?: number; maxItems?: number | null } = {},
-  ): Promise<WebhookEndpointResponse[]> {
-    const { maxItems = 10_000, ...rest } = params;
-    const results: WebhookEndpointResponse[] = [];
-    for await (const item of this.stream(rest)) {
-      results.push(item);
-      if (maxItems !== null && results.length > maxItems) {
-        const err = new Error(
-          `webhooks.listAll exceeded maxItems=${maxItems}; server may be returning ` +
-            `has_next=true forever, or set a larger maxItems (pass null to opt out).`,
-        );
-        (err as Error & { collected?: unknown[] }).collected = results;
-        throw err;
-      }
-    }
-    return results;
+  /** Collect every webhook endpoint via the shared paginator (ADR 0185 cap). */
+  listAll(params: ListAllParams = {}): Promise<WebhookEndpointResponse[]> {
+    return paginatedListAll((p) => this.list(p), params, "webhooks");
   }
 
   /** Requires the `webhooks:write` API key scope. */
