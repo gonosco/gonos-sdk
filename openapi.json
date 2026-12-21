@@ -18359,13 +18359,6 @@
             "type": "object",
             "x-added-in": "2026-03-06"
           },
-          "integration_circuit_breakers": {
-            "additionalProperties": true,
-            "description": "Circuit breaker states for external integrations",
-            "title": "Integration Circuit Breakers",
-            "type": "object",
-            "x-added-in": "2026-03-06"
-          },
           "scheduler": {
             "default": "unknown",
             "description": "Celery-beat heartbeat status ('ok', 'stale', or 'unknown')",
@@ -42936,7 +42929,6 @@
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME"
           ]
         },
-        "x-idempotent": true,
         "x-required-scopes": [
           "candidates:write"
         ],
@@ -89307,7 +89299,6 @@
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME"
           ]
         },
-        "x-idempotent": true,
         "x-required-scopes": [
           "candidates:write"
         ],

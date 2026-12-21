@@ -11,7 +11,7 @@ Typed resource namespaces (`client.candidates`, `client.checks`,
 `client.exports`, `client.usage`, `client.identitySandbox`) mirror the Python SDK 1:1, alongside the
 typed error hierarchy and request lifecycle. For endpoints not yet wrapped by
 a resource, the low-level `client.request(...)` remains available (optionally
-typed via `api.d.ts`, see below).
+typed via named aliases or `components`, see below).
 
 ## Install
 
@@ -235,7 +235,7 @@ enforces its authoritative state; the SDK does not supply legal advice or
 replace that validation. Handle errors by status/code and correlation ID;
 do not log applicant data, secrets, hosted URLs or raw error details.
 
-**Migration (unreleased):** `checks.create()` now requires an explicit
+**Migration in 0.8.0:** `checks.create()` now requires an explicit
 `permissible_purpose` and affirmative `purpose_certification`. Employment
 also requires `certification_text_hash`. The default package remains
 `standard`. Missing evidence is rejected locally before any network request.
@@ -439,7 +439,7 @@ and `analytics.get_timeseries()`. The older paths behind
 deployments that implement them. See the method comments for the deprecated
 `billing.get_subscription()` and `disputes.add_evidence()` alternatives.
 
-## OpenAPI response migration (unreleased)
+## OpenAPI response migration
 
 The refreshed generated types reflect the API's December 9 bounded-list
 contract. Existing applications using the raw exported types or custom
@@ -467,7 +467,7 @@ deployment and entitlement verification.
 
 ## Typed request/response shapes
 
-Spec-accurate types for every operation, generated from the committed
+Spec-accurate schema types generated from the committed
 `openapi.json` and exported at the package root:
 
 ```typescript
@@ -479,16 +479,14 @@ import type {
   ErrorEnvelope,
 } from "@gonos/sdk";
 
-// Full spec surface — dive in when you need something not aliased above.
-import type { paths, components } from "@gonos/sdk";
-type BulkImportBody =
-  paths["/api/v1/candidates/bulk"]["post"]["requestBody"]["content"]["application/json"];
-
-// Generic helpers for one-off operations without naming a schema:
-import type { RequestBody, ResponseBody } from "@gonos/sdk";
-type CreateBody = RequestBody<"/api/v1/candidates", "post">;
-type GetOk = ResponseBody<"/api/v1/candidates/{candidate_id}", "get">;
+// Use the component schema catalog when a named alias is unavailable.
+import type { components } from "@gonos/sdk";
+type CandidateSchema = components["schemas"]["CandidateResponse"];
 ```
+
+The package exports the component schema catalog and named aliases. For the
+full OpenAPI path and operation types, generate your own types from the spec
+committed in the SDK repository using `npx openapi-typescript openapi.json`.
 
 The generated types are the source of truth. The older hand-written
 interfaces in `models.ts` (`Candidate`, `Check`, etc.) are kept for
