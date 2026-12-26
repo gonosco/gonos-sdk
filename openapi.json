@@ -693,7 +693,7 @@
         "type": "object"
       },
       "AdverseActionCancelledPayload": {
-        "description": "Fired when an adverse action is cancelled before finalization.\n\nThree dispatchers fire this event \u2014 the platform route\n(``api/v1/adverse_actions.py::cancel_adverse_action``), the admin\nroute (``api/v1/admin/adverse_actions.py::cancel_adverse_action``),\nand the lifecycle transition\n(``services/adverse_action/lifecycle.py::cancel_adverse_action``).\n\nAll three call the shared assembler\n:func:`gonos.services.webhook_service.assemble_adverse_action_cancelled_payload`\n(#1032), so the wire shape is byte-identical across dispatchers.\nHistorically the three dispatchers sent disjoint keys \u2014 the two\nAPI routes sent ``{aa_id, status}`` and the lifecycle path sent\n``{aa_id, cancelled_at}`` \u2014 and the allowlist admitted\n``{aa_id, cancelled_at, cancellation_reason}``. Net result: the two\nAPI-route receivers got ``{aa_id}`` only (``status`` stripped), the\nlifecycle receiver got ``{aa_id, cancelled_at}``, and\n``cancellation_reason`` was a dead promise nobody populated.\n\nThe ``AdverseAction`` model has no ``cancelled_at`` column, so each\ndispatcher stamps ``datetime.now(UTC)`` at dispatch time.",
+        "description": "Fired when an adverse action is cancelled before finalization.\n\nThree dispatchers fire this event \u2014 the platform route\n(``api/v1/adverse_actions.py::cancel_adverse_action``), the admin\nroute (``api/v1/admin/adverse_actions.py::cancel_adverse_action``),\nand the lifecycle transition\n(``services/adverse_action/lifecycle.py::cancel_adverse_action``).\n\nAll three call the shared assembler\n:func:`gonos.services.webhook_service.assemble_adverse_action_cancelled_payload`\n(#1036), so the wire shape is byte-identical across dispatchers.\nHistorically the three dispatchers sent disjoint keys \u2014 the two\nAPI routes sent ``{aa_id, status}`` and the lifecycle path sent\n``{aa_id, cancelled_at}`` \u2014 and the allowlist admitted\n``{aa_id, cancelled_at, cancellation_reason}``. Net result: the two\nAPI-route receivers got ``{aa_id}`` only (``status`` stripped), the\nlifecycle receiver got ``{aa_id, cancelled_at}``, and\n``cancellation_reason`` was a dead promise nobody populated.\n\nThe ``AdverseAction`` model has no ``cancelled_at`` column, so each\ndispatcher stamps ``datetime.now(UTC)`` at dispatch time.",
         "properties": {
           "adverse_action_id": {
             "description": "ID of the cancelled adverse action record",
@@ -702,12 +702,32 @@
             "type": "string",
             "x-added-in": "2026-08-15"
           },
+          "cancellation_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which lifecycle entry point originated this cancellation. One of ``CancellationReason``'s values \u2014 ``tenant_cancelled`` (platform-API consumer cancelled), ``admin_cancelled`` (gonos staff cancelled via admin route), or ``dispute_overturned`` (dispute correction invalidated the AA basis). ``None`` for legacy rows written before ADR 0199 or non-canonical callers. Historically the allowlist advertised this field but no dispatcher populated it (#1036 dead promise); ADR 0199 impl lands the writer + wire exposure together.",
+            "title": "Cancellation Reason",
+            "x-added-in": "2026-12-23"
+          },
           "cancelled_at": {
             "description": "ISO 8601 timestamp of when the cancellation was dispatched. Stamped synchronously by every dispatcher because the ``AdverseAction`` model has no ``cancelled_at`` column. Newly delivered by the two API-route dispatchers as of 2026-08-15 (previously sent only by the lifecycle path).",
             "format": "date-time",
             "title": "Cancelled At",
             "type": "string",
             "x-added-in": "2026-08-15"
+          },
+          "check_id": {
+            "description": "ID of the check the adverse action was created for. ADR 0199 ext: `.cancelled` and `dispute.resolved` previously shared no common correlation field on the wire \u2014 the correction block in ADR 0199 noted this as a potential extension. Receivers watching for an overturn-cancel (`cancellation_reason == 'dispute_overturned'`) can now pair the event with the subsequent `dispute.resolved` directly on `check_id` rather than relying on temporal pairing within the delivery session.",
+            "format": "uuid",
+            "title": "Check Id",
+            "type": "string",
+            "x-added-in": "2026-12-23"
           },
           "event_type": {
             "default": "adverse_action.cancelled",
@@ -747,6 +767,7 @@
           "timestamp",
           "organization_id",
           "adverse_action_id",
+          "check_id",
           "status",
           "cancelled_at",
           "idempotency_key"
@@ -756,7 +777,7 @@
         "x-webhook-envelope": true
       },
       "AdverseActionCompletedPayload": {
-        "description": "Fired when an adverse action reaches its terminal (``completed``) state.\n\nThree dispatchers fire this event \u2014 the platform route\n(``api/v1/adverse_actions.py::complete_adverse_action``), the admin\nroute (``api/v1/admin/adverse_actions.py::complete_adverse_action``),\nand the lifecycle transition\n(``services/adverse_action/lifecycle.py::complete_adverse_action``).\n\nAll three call the shared assembler\n:func:`gonos.services.webhook_service.assemble_adverse_action_completed_payload`\n(#993), so the wire shape is byte-identical across dispatchers.\nHistorically the three dispatchers sent disjoint keys and the\nallowlist stripped ``status`` from the two routes \u2014 receivers had\nto dispatch-source infer which internal path fired the event, the\nexact anti-pattern #949 fixed for ``adverse_action.finalized``.\n\n#995: renamed from ``AdverseActionFinalNoticeSentPayload`` (which\ndescribed a distinct lifecycle moment that is a different event).",
+        "description": "Fired when an adverse action reaches its terminal (``completed``) state.\n\nThree dispatchers fire this event \u2014 the platform route\n(``api/v1/adverse_actions.py::complete_adverse_action``), the admin\nroute (``api/v1/admin/adverse_actions.py::complete_adverse_action``),\nand the lifecycle transition\n(``services/adverse_action/lifecycle.py::complete_adverse_action``).\n\nAll three call the shared assembler\n:func:`gonos.services.webhook_service.assemble_adverse_action_completed_payload`\n(#993), so the wire shape is byte-identical across dispatchers.\nHistorically the three dispatchers sent disjoint keys and the\nallowlist stripped ``status`` from the two routes \u2014 receivers had\nto dispatch-source infer which internal path fired the event, the\nexact anti-pattern #951 fixed for ``adverse_action.finalized``.\n\n#995: renamed from ``AdverseActionFinalNoticeSentPayload`` (which\ndescribed a distinct lifecycle moment that is a different event).",
         "properties": {
           "adverse_action_id": {
             "description": "ID of the adverse action record",
@@ -780,7 +801,7 @@
             "x-added-in": "2026-04-06"
           },
           "idempotency_key": {
-            "description": "Deterministic dedup key of the form ``adverse_action.completed:<adverse_action_id>``. Receivers can safely dedupe replays on this value. Matches the convention set by ``adverse_action.finalized`` (#949).",
+            "description": "Deterministic dedup key of the form ``adverse_action.completed:<adverse_action_id>``. Receivers can safely dedupe replays on this value. Matches the convention set by ``adverse_action.finalized`` (#951).",
             "title": "Idempotency Key",
             "type": "string",
             "x-added-in": "2026-08-13"
@@ -791,6 +812,13 @@
             "title": "Organization Id",
             "type": "string",
             "x-added-in": "2026-04-06"
+          },
+          "outcome": {
+            "default": "confirmed",
+            "description": "Always the literal string ``'confirmed'`` on this event. Exists for SDK typed-union symmetry with ``adverse_action.cancelled``'s ``cancellation_reason`` field (ADR 0199 + ADR 0198): an integrator switching on ``event.event_type`` then narrows the outcome axis on the SAME field name across the two 'closed' transitions (``completed`` \u2192 ``outcome``; ``cancelled`` \u2192 ``cancellation_reason``) rather than needing a per-event type guard.",
+            "title": "Outcome",
+            "type": "string",
+            "x-added-in": "2026-12-23"
           },
           "status": {
             "description": "Adverse action status at completion \u2014 always the string ``'completed'`` in production. Newly delivered by the two API-route dispatchers as of 2026-08-13 (previously stripped from the wire by the allowlist).",
@@ -1347,70 +1375,6 @@
         "title": "AdverseActionCreate",
         "type": "object"
       },
-      "AdverseActionCreatedPayload": {
-        "description": "Fired when an adverse action record is created.",
-        "properties": {
-          "adverse_action_id": {
-            "description": "ID of the adverse action record",
-            "format": "uuid",
-            "title": "Adverse Action Id",
-            "type": "string",
-            "x-added-in": "2026-04-06"
-          },
-          "check_id": {
-            "description": "ID of the source check",
-            "format": "uuid",
-            "title": "Check Id",
-            "type": "string",
-            "x-added-in": "2026-04-06"
-          },
-          "event_type": {
-            "default": "adverse_action.created",
-            "description": "Always 'adverse_action.created'",
-            "title": "Event Type",
-            "type": "string",
-            "x-added-in": "2026-04-06"
-          },
-          "organization_id": {
-            "description": "ID of the organization that owns the resource",
-            "format": "uuid",
-            "title": "Organization Id",
-            "type": "string",
-            "x-added-in": "2026-04-06"
-          },
-          "report_id": {
-            "description": "ID of the source report",
-            "format": "uuid",
-            "title": "Report Id",
-            "type": "string",
-            "x-added-in": "2026-04-06"
-          },
-          "status": {
-            "description": "Adverse action status",
-            "title": "Status",
-            "type": "string",
-            "x-added-in": "2026-04-06"
-          },
-          "timestamp": {
-            "description": "ISO 8601 timestamp of when the event was emitted",
-            "format": "date-time",
-            "title": "Timestamp",
-            "type": "string",
-            "x-added-in": "2026-04-06"
-          }
-        },
-        "required": [
-          "timestamp",
-          "organization_id",
-          "adverse_action_id",
-          "check_id",
-          "report_id",
-          "status"
-        ],
-        "title": "AdverseActionCreatedPayload",
-        "type": "object",
-        "x-webhook-envelope": true
-      },
       "AdverseActionFinalize": {
         "additionalProperties": false,
         "description": "Finalize the adverse action after the waiting period has elapsed.",
@@ -1473,7 +1437,7 @@
         "type": "object"
       },
       "AdverseActionFinalizedPayload": {
-        "description": "Fired when the adverse-action waiting period ends and the record\ntransitions from PRE_NOTICE_SENT to FINAL_SENT or RECONSIDERED.\n\nDispatched from the platform and admin ``POST /adverse-actions/{id}/\nfinalize`` routes (``api/v1/adverse_actions.py`` and\n``api/v1/admin/adverse_actions.py``) via the shared\n:func:`gonos.services.webhook_service.assemble_adverse_action_finalized_payload`\nbuilder (#949 unified these two paths onto one shape).\n\nDistinct from ``adverse_action.completed`` \u2014 this fires at the\nfinalization transition; that one fires when the completed row is\nmarked done.",
+        "description": "Fired when the adverse-action waiting period ends and the record\ntransitions from PRE_NOTICE_SENT to FINAL_SENT or RECONSIDERED.\n\nDispatched from the platform and admin ``POST /adverse-actions/{id}/\nfinalize`` routes (``api/v1/adverse_actions.py`` and\n``api/v1/admin/adverse_actions.py``) via the shared\n:func:`gonos.services.webhook_service.assemble_adverse_action_finalized_payload`\nbuilder (#951 unified these two paths onto one shape).\n\nDistinct from ``adverse_action.completed`` \u2014 this fires at the\nfinalization transition; that one fires when the completed row is\nmarked done.",
         "properties": {
           "adverse_action_id": {
             "description": "ID of the adverse action record",
@@ -1780,7 +1744,7 @@
         "type": "object"
       },
       "AdverseActionReconsideredPayload": {
-        "description": "Fired when a platform reconsiders an adverse action.\n\nTwo dispatchers fire this event \u2014 the platform route\n(``api/v1/adverse_actions.py::reconsider_adverse_action``) and the\nfinalization service\n(``services/adverse_action/finalization.py::_finalize_reconsider``).\n\nBoth call the shared assembler\n:func:`gonos.services.webhook_service.assemble_adverse_action_reconsidered_payload`\n(#1032), so the wire shape is byte-identical across dispatchers.\nHistorically the two sent disjoint keys \u2014 the API path sent\n``{aa_id, status}`` and the finalization path sent\n``{aa_id, reconsidered_at}`` \u2014 and the allowlist admitted\n``{aa_id, reconsidered_at, platform_decision}``. Net result: the\nAPI-route receiver got ``{aa_id}`` only (``status`` stripped), the\nfinalization-path receiver got ``{aa_id, reconsidered_at}``, and\n``platform_decision`` was a dead promise nobody populated.\n\nThe ``AdverseAction`` model has no ``reconsidered_at`` column, so\neach dispatcher stamps ``datetime.now(UTC)`` at dispatch time.",
+        "description": "Fired when a platform reconsiders an adverse action.\n\nTwo dispatchers fire this event \u2014 the platform route\n(``api/v1/adverse_actions.py::reconsider_adverse_action``) and the\nfinalization service\n(``services/adverse_action/finalization.py::_finalize_reconsider``).\n\nBoth call the shared assembler\n:func:`gonos.services.webhook_service.assemble_adverse_action_reconsidered_payload`\n(#1036), so the wire shape is byte-identical across dispatchers.\nHistorically the two sent disjoint keys \u2014 the API path sent\n``{aa_id, status}`` and the finalization path sent\n``{aa_id, reconsidered_at}`` \u2014 and the allowlist admitted\n``{aa_id, reconsidered_at, platform_decision}``. Net result: the\nAPI-route receiver got ``{aa_id}`` only (``status`` stripped), the\nfinalization-path receiver got ``{aa_id, reconsidered_at}``, and\n``platform_decision`` was a dead promise nobody populated.\n\nThe ``AdverseAction`` model has no ``reconsidered_at`` column, so\neach dispatcher stamps ``datetime.now(UTC)`` at dispatch time.",
         "properties": {
           "adverse_action_id": {
             "description": "ID of the reconsidered adverse action record",
@@ -8366,7 +8330,7 @@
         "type": "object"
       },
       "ConsentRevokedPayload": {
-        "description": "Fired when a consumer revokes consent for a check.\n\nThree dispatchers fire this event, all in\n``services/consent/lifecycle.py``:\n\n- ``revoke_consent`` (success path)\n- the auto-expire-on-revoke branch (fires when revoke arrives on\n  an already-expired consent)\n- ``expire_due_consents`` (scheduled worker sweep)\n\nAll three call the shared assembler\n:func:`gonos.services.webhook_service.assemble_consent_revoked_payload`\n(#1049), so the wire shape is byte-identical across dispatchers.\nHistorically the three sent disjoint keys \u2014 the success path sent\n``{consent_id, candidate_id, revoked_at}`` (no ``check_id``), the\nauto-expire branch sent ``{consent_id, candidate_id, check_id,\nrevoked_at}``, and the scheduled sweep sent\n``{consent_id, candidate_id, check_id, revoked_at, reason}`` with\n``reason`` stripped by the allowlist.\n\nSame anti-pattern #993 fixed for ``adverse_action.completed`` and\n#1032 fixed for ``.cancelled``/``.reconsidered``.",
+        "description": "Fired when a consumer revokes consent for a check.\n\nThree dispatchers fire this event, all in\n``services/consent/lifecycle.py``:\n\n- ``revoke_consent`` (success path)\n- the auto-expire-on-revoke branch (fires when revoke arrives on\n  an already-expired consent)\n- ``expire_due_consents`` (scheduled worker sweep)\n\nAll three call the shared assembler\n:func:`gonos.services.webhook_service.assemble_consent_revoked_payload`\n(#1049), so the wire shape is byte-identical across dispatchers.\nHistorically the three sent disjoint keys \u2014 the success path sent\n``{consent_id, candidate_id, revoked_at}`` (no ``check_id``), the\nauto-expire branch sent ``{consent_id, candidate_id, check_id,\nrevoked_at}``, and the scheduled sweep sent\n``{consent_id, candidate_id, check_id, revoked_at, reason}`` with\n``reason`` stripped by the allowlist.\n\nSame anti-pattern #993 fixed for ``adverse_action.completed`` and\n#1036 fixed for ``.cancelled``/``.reconsidered``.",
         "properties": {
           "candidate_id": {
             "description": "ID of the candidate whose consent was revoked",
@@ -8397,7 +8361,7 @@
             "x-added-in": "2026-08-15"
           },
           "idempotency_key": {
-            "description": "Deterministic dedup key of the form ``consent.revoked:<consent_id>``. Receivers can safely dedupe replays on this value. Matches the convention set by ``adverse_action.completed`` (#993) and ``.cancelled``/``.reconsidered`` (#1032).",
+            "description": "Deterministic dedup key of the form ``consent.revoked:<consent_id>``. Receivers can safely dedupe replays on this value. Matches the convention set by ``adverse_action.completed`` (#993) and ``.cancelled``/``.reconsidered`` (#1036).",
             "title": "Idempotency Key",
             "type": "string",
             "x-added-in": "2026-08-15"
@@ -8773,8 +8737,15 @@
             "type": "string",
             "x-added-in": "2026-06-14"
           },
+          "expired": {
+            "description": "``True`` when ``expires_at`` is in the past OR stored ``status`` is already ``expired``. The list route queries the raw ``status`` column with no in-memory remap, so a session past its TTL can read ``status: \"pending\"`` here; ``expired`` consults both. See :class:`ConsentSessionResponse.expired` for the full note.",
+            "readOnly": true,
+            "title": "Expired",
+            "type": "boolean",
+            "x-added-in": "2026-12-22"
+          },
           "expires_at": {
-            "description": "Session expiry",
+            "description": "Session expiry. TTL is server-side config (``GONOS_HOSTED_CONSENT_SESSION_TTL_HOURS``, default 72h, bounds 1h\u2013168h / 7d).",
             "format": "date-time",
             "title": "Expires At",
             "type": "string",
@@ -8845,7 +8816,8 @@
           "locale",
           "expires_at",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "expired"
         ],
         "title": "ConsentSessionListItem",
         "type": "object"
@@ -8937,7 +8909,15 @@
             "type": "string",
             "x-added-in": "2026-03-11"
           },
+          "expired": {
+            "description": "``True`` when ``expires_at`` is in the past OR stored ``status`` is already ``expired``; ``False`` otherwise. Check this before redirecting a candidate to ``hosted_url`` \u2014 this detail route remaps ``status`` to ``expired`` in-memory when the TTL has elapsed, but the list route (``GET /consent-sessions``) does not, so a session enumerated there can still read ``status: \"pending\"`` past its deadline. ``expired`` carries the same answer on both. Mirrors the server-side ``hosted_status()`` predicate that gates the 409 ``SESSION_EXPIRED`` candidates see at click-through. Does NOT cover cancelled sessions \u2014 redirecting to a cancelled session also fails; check ``status == \"cancelled\"`` separately for that case.",
+            "readOnly": true,
+            "title": "Expired",
+            "type": "boolean",
+            "x-added-in": "2026-12-22"
+          },
           "expires_at": {
+            "description": "When this session's hosted-flow token stops being accepted. The TTL is server-side config (``GONOS_HOSTED_CONSENT_SESSION_TTL_HOURS``, default 72h, bounds 1h\u2013168h / 7d) that an integrator cannot read, so this timestamp is the authoritative value. Prefer ``expired`` over comparing this field to the wall clock yourself \u2014 a worker or a token-based access can flip the stored ``status`` to ``expired`` before the stored ``expires_at`` passes, and ``expired`` consults both.",
             "format": "date-time",
             "title": "Expires At",
             "type": "string",
@@ -9050,7 +9030,8 @@
           "locale",
           "expires_at",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "expired"
         ],
         "title": "ConsentSessionResponse",
         "type": "object"
@@ -9585,7 +9566,7 @@
                 "type": "null"
               }
             ],
-            "description": "S3 keys for uploaded supporting documents (max 20). None when no evidence is attached.",
+            "description": "S3 keys for uploaded supporting documents: at most 20 uploaded by the consumer and 100 in all (ADR 0197). None when no evidence is attached.",
             "title": "Evidence Storage Keys",
             "x-added-in": "2026-02-08"
           },
@@ -14006,6 +13987,20 @@
       "DisputeSubmittedPayload": {
         "description": "Fired when a consumer files a dispute against a report.",
         "properties": {
+          "adverse_action_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID of the adverse action on the dispute's check, if one exists. ``None`` when the check has no adverse action (the common case: \u00a71681i reinvestigations fire on checks WITHOUT adverse actions too). ADR 0199: an integrator subscribed to ``dispute.filed`` can filter for \"a dispute on one of my AA'd checks\" by reading this field directly instead of issuing a separate ``GET /adverse-actions?check_id=\u2026`` lookup.",
+            "title": "Adverse Action Id",
+            "x-added-in": "2026-12-23"
+          },
           "check_id": {
             "description": "ID of the check the dispute targets",
             "format": "uuid",
@@ -15320,6 +15315,13 @@
             "title": "Download Url",
             "x-added-in": "2026-03-13"
           },
+          "received_by_cra": {
+            "default": false,
+            "description": "True when we received this file from you outside the portal (by mail or email, for example) and added it for you. It is part of the record of your dispute and cannot be removed.",
+            "title": "Received By Cra",
+            "type": "boolean",
+            "x-added-in": "2026-12-22"
+          },
           "storage_key": {
             "description": "S3 storage key",
             "title": "Storage Key",
@@ -15336,7 +15338,7 @@
       },
       "EvidenceUploadRequest": {
         "additionalProperties": false,
-        "description": "Request a presigned URL for uploading evidence.\n\nA maximum of 20 evidence files may be attached per dispute.",
+        "description": "Request a presigned URL for uploading evidence.\n\nA consumer may upload 20 files of their own to a dispute, and a dispute\nholds at most 100 files in all (ADR 0197).",
         "examples": [
           {
             "content_type": "application/pdf",
@@ -32206,7 +32208,7 @@
                 "type": "null"
               }
             ],
-            "description": "Example for the ``adverse_action.cancelled`` event (#1032).",
+            "description": "Example for the ``adverse_action.cancelled`` event (#1036).",
             "x-added-in": "2026-08-15"
           },
           "adverse_action_completed_example": {
@@ -32224,7 +32226,7 @@
           "adverse_action_created_example": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AdverseActionCreatedPayload"
+                "$ref": "#/components/schemas/AdverseActionPreNoticeSentPayload"
               },
               {
                 "type": "null"
@@ -32264,7 +32266,7 @@
                 "type": "null"
               }
             ],
-            "description": "Example for the ``adverse_action.reconsidered`` event (#1032).",
+            "description": "Example for the ``adverse_action.reconsidered`` event (#1036).",
             "x-added-in": "2026-08-15"
           },
           "adverse_action_required_example": {
@@ -33291,11 +33293,11 @@
   },
   "info": {
     "contact": {
-      "email": "noreply@mail.gonos.co",
+      "email": "notifications@mail.gonos.co",
       "name": "Gonos",
       "url": "https://gonos.co/"
     },
-    "description": "FCRA-compliant background verification API for platforms. Provides criminal records, identity verification, credit reports, motor vehicle records, drug testing, and continuous monitoring.\n\n## Quick Start\n1. Create a candidate: `POST /api/v1/candidates`\n2. Create a check: `POST /api/v1/checks` with package and permissible purpose\n3. Capture consent and submit: `POST /api/v1/checks/{id}/submit`\n4. Receive results via webhook or poll `GET /api/v1/checks/{id}/report`\n\n## Authentication\nAll endpoints require `X-API-Key` header. Consumer portal uses JWT Bearer tokens.\n\n## Sandbox\nUse candidate last name prefixes `SandboxClear`, `SandboxHit`, etc. for testing.\n\n## SCIM 2.0\nSCIM user provisioning endpoints are mounted at `/scim/v2/`. See [RFC 7644](https://tools.ietf.org/html/rfc7644) for the SCIM protocol. SCIM endpoints use `application/scim+json` content type and Bearer token auth.\n\n## Terminology\n\n- **Candidate**: Person undergoing a background check (created by platform via API)\n- **Consumer**: The same person when exercising FCRA rights (viewing reports, filing disputes via consumer portal)\n- **User**: Platform admin/staff member (portal access, manages organization settings)\n- **Organization (Org)**: The platform/company using Gonos to run background checks\n\n## Rate Limits\nAll endpoints are rate-limited per client IP. Services sharing an egress IP (NAT gateway, corporate proxy) share one bucket \u2014 size your traffic accordingly or contact us for a dedicated allocation. Per-route baselines:\n\n| Category | Limit | Applies to |\n|----------|-------|------------|\n| **auth** | 10 rpm | Login, register, magic link |\n| **consumer** | 60 rpm | `/consumer/*` portal endpoints |\n| **platform** | 120 rpm | All other endpoints (default) |\n\nRate-limited responses return `429` with `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers.\n\n## Timestamps\nAll timestamps are in ISO 8601 format with UTC timezone (`Z` suffix). Example: `2026-03-01T12:00:00Z`.\n\n## Error Handling\nAll errors return a consistent JSON shape:\n```json\n{\"error\": \"...\", \"detail\": \"...\", \"error_code\": \"...\", \"kind\": \"user|retryable|ops\", \"correlation_id\": \"...\", \"errors\": [], \"fix_suggestion\": \"...\"}\n```\n### `kind` \u2014 how to route an error without a code table\n`kind` is a stable, three-valued classification carried on every error. Branch on it instead of on HTTP status or on a list of `error_code` values you have to keep in sync:\n\n| `kind` | Meaning | What to do |\n|---|---|---|\n| `user` | Safe to display to an end user; describes something they can fix | Surface `detail` (and `errors[]`) in your UI |\n| `retryable` | Transient | Retry with backoff |\n| `ops` | Your team must act \u2014 credentials, scopes, plan limits, bugs | Alert; never show `detail` to an end user |\n\nNew error codes are always born into one of these three, so a code you have never seen cannot fall through to raw exposure. Unrecognized values should be treated as `ops`.\n\nUse `GET /api/v1/errors` for the full error code catalog with descriptions and HTTP statuses. Each endpoint includes `x-error-codes` in its OpenAPI extensions mapping HTTP status codes to the specific error codes it may return \u2014 SDK generators can use this to auto-document error handling per operation.\n\n## Idempotency\nEndpoints marked `x-idempotent: true` accept an `Idempotency-Key` header (UUID). Keys are scoped per endpoint: the same key on a different endpoint is an independent key. Retrying the identical request within 24h returns the cached response with `Idempotency-Replayed: true`; reusing a key on the same endpoint with a different request returns 422 `IDEMPOTENCY_KEY_REUSED`. Mint one key per distinct request, not one per logical job.",
+    "description": "FCRA-compliant background verification API for platforms. Provides criminal records, identity verification, credit reports, motor vehicle records, drug testing, and continuous monitoring.\n\n## Quick Start\n1. Create a candidate: `POST /api/v1/candidates`\n2. Create a check: `POST /api/v1/checks` with package and permissible purpose\n3. Capture consent and submit: `POST /api/v1/checks/{id}/submit`\n4. Receive results via webhook or poll `GET /api/v1/checks/{id}/report`\n\n## Authentication\nAll endpoints require `X-API-Key` header. Consumer portal uses JWT Bearer tokens.\n\n## Sandbox\nUse candidate last name prefixes `SandboxClear`, `SandboxHit`, etc. for testing.\n\n## SCIM 2.0\nSCIM user provisioning endpoints are mounted at `/scim/v2/`. See [RFC 7644](https://tools.ietf.org/html/rfc7644) for the SCIM protocol. SCIM endpoints use `application/scim+json` content type and Bearer token auth.\n\n## Terminology\n\n- **Candidate**: Person undergoing a background check (created by platform via API)\n- **Consumer**: The same person when exercising FCRA rights (viewing reports, filing disputes via consumer portal)\n- **User**: Platform admin/staff member (portal access, manages organization settings)\n- **Organization (Org)**: The platform/company using Gonos to run background checks\n\n## Rate Limits\nAll endpoints are rate-limited per client IP. Services sharing an egress IP (NAT gateway, corporate proxy) share one bucket \u2014 size your traffic accordingly or contact us for a dedicated allocation. Per-route baselines:\n\n| Category | Limit | Applies to |\n|----------|-------|------------|\n| **auth** | 10 rpm | Login, register, magic link |\n| **consumer** | 60 rpm | `/consumer/*` portal endpoints |\n| **platform** | 120 rpm | All other endpoints (default) |\n\nRate-limited responses return `429` with `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers.\n\n## Timestamps\nAll timestamps are in ISO 8601 format with UTC timezone (`Z` suffix). Example: `2026-03-01T12:00:00Z`.\n\n## Error Handling\nAll errors return a consistent JSON shape:\n```json\n{\"error\": \"...\", \"detail\": \"...\", \"error_code\": \"...\", \"kind\": \"user|retryable|ops\", \"correlation_id\": \"...\", \"errors\": [], \"fix_suggestion\": \"...\"}\n```\n### `kind` \u2014 how to route an error without a code table\n`kind` is a stable, three-valued classification carried on every error. Branch on it instead of on HTTP status or on a list of `error_code` values you have to keep in sync:\n\n| `kind` | Meaning | What to do |\n|---|---|---|\n| `user` | Safe to display to an end user; describes something they can fix | Surface `detail` (and `errors[]`) in your UI |\n| `retryable` | Transient | Retry with backoff |\n| `ops` | Your team must act \u2014 credentials, scopes, plan limits, bugs | Alert; never show `detail` to an end user |\n\nNew error codes are always born into one of these three, so a code you have never seen cannot fall through to raw exposure. Unrecognized values should be treated as `ops`.\n\nUse `GET /api/v1/errors` for the full error code catalog with descriptions and HTTP statuses. Each endpoint includes `x-error-codes` in its OpenAPI extensions mapping HTTP status codes to the specific error codes it may return \u2014 SDK generators can use this to auto-document error handling per operation.\n\n## Idempotency\nEndpoints marked `x-idempotent: true` accept an `Idempotency-Key` header (UUID). Keys are scoped per endpoint: the same key on a different endpoint is an independent key. Retrying the identical request within 7 days returns the cached response with `Idempotency-Replayed: true`; reusing a key on the same endpoint with a different request returns 422 `IDEMPOTENCY_KEY_REUSED`. Mint one key per distinct request, not one per logical job.",
     "license": {
       "name": "Proprietary \u2014 FCRA-regulated service"
     },
@@ -34308,7 +34310,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new adverse action for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "Create a new adverse action for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "create_adverse_action_api_v1_adverse_actions_post",
         "parameters": [
           {
@@ -34813,7 +34815,7 @@
     },
     "/api/v1/adverse-actions/{action_id}/cancel": {
       "post": {
-        "description": "R44-M10: Cancel an adverse action before final notice is sent.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across retries. Keys expire after 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "R44-M10: Cancel an adverse action before final notice is sent.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across retries. Keys expire after 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "cancel_adverse_action_api_v1_adverse_actions__action_id__cancel_post",
         "parameters": [
           {
@@ -34999,7 +35001,7 @@
     },
     "/api/v1/adverse-actions/{action_id}/complete": {
       "post": {
-        "description": "R32-10: Complete an adverse action (FINAL_SENT -> COMPLETED).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across network-level retries. Keys expire\nafter 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "R32-10: Complete an adverse action (FINAL_SENT -> COMPLETED).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across network-level retries. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "complete_adverse_action_api_v1_adverse_actions__action_id__complete_post",
         "parameters": [
           {
@@ -35185,7 +35187,7 @@
     },
     "/api/v1/adverse-actions/{action_id}/finalize": {
       "post": {
-        "description": "Finalize an adverse action after waiting period.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\nReturns 202 Accepted. The operation completes synchronously but returns 202\nto indicate the downstream effects (notification delivery, webhook dispatch)\nare asynchronous. Poll ``GET /adverse-actions/{action_id}`` for updated status,\nor subscribe to the ``adverse_action.finalized`` webhook event.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "Finalize an adverse action after waiting period.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\nReturns 202 Accepted. The operation completes synchronously but returns 202\nto indicate the downstream effects (notification delivery, webhook dispatch)\nare asynchronous. Poll ``GET /adverse-actions/{action_id}`` for updated status,\nor subscribe to the ``adverse_action.finalized`` webhook event.\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "finalize_adverse_action_api_v1_adverse_actions__action_id__finalize_post",
         "parameters": [
           {
@@ -35575,7 +35577,7 @@
     },
     "/api/v1/adverse-actions/{action_id}/resend-pre-notice": {
       "post": {
-        "description": "M4 (\u00a71681m(a)): re-send the pre-adverse notice after a failed delivery.\n\nWhen the original pre-notice bounced or was dropped, the consumer never\nreceived it. This endpoint queues a fresh pre-notice and resets the\n5-business-day waiting period clock to anchor on the new send time \u2014\npreserving the consumer's full statutory window from the first day they\ncan act on the notice.\n\nRequires the prior delivery to have a terminal failure state\n(``bounced``/``failed``). For deliveries that never confirmed but didn't\nfail, use ``/finalize`` with ``delivery_override_reason`` instead.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na 502-retry does not reset the \u00a71681m(a) waiting-period clock twice.\nKeys expire after 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "M4 (\u00a71681m(a)): re-send the pre-adverse notice after a failed delivery.\n\nWhen the original pre-notice bounced or was dropped, the consumer never\nreceived it. This endpoint queues a fresh pre-notice and resets the\n5-business-day waiting period clock to anchor on the new send time \u2014\npreserving the consumer's full statutory window from the first day they\ncan act on the notice.\n\nRequires the prior delivery to have a terminal failure state\n(``bounced``/``failed``). For deliveries that never confirmed but didn't\nfail, use ``/finalize`` with ``delivery_override_reason`` instead.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na 502-retry does not reset the \u00a71681m(a) waiting-period clock twice.\nKeys expire after 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "resend_pre_notice_api_v1_adverse_actions__action_id__resend_pre_notice_post",
         "parameters": [
           {
@@ -36113,7 +36115,7 @@
     },
     "/api/v1/adverse-actions/{action_id}/send-pre-notice": {
       "post": {
-        "description": "R8-01: Send pre-adverse action notice (PRE_NOTICE_PENDING -> PRE_NOTICE_SENT).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na network-level retry after a 502 does not start a second \u00a71681m(a)\nwaiting-period clock. If a request with the same key was already\nprocessed, the cached response is returned with an\n`Idempotency-Replayed: true` header. Keys expire after 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "R8-01: Send pre-adverse action notice (PRE_NOTICE_PENDING -> PRE_NOTICE_SENT).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na network-level retry after a 502 does not start a second \u00a71681m(a)\nwaiting-period clock. If a request with the same key was already\nprocessed, the cached response is returned with an\n`Idempotency-Replayed: true` header. Keys expire after 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "send_pre_notice_api_v1_adverse_actions__action_id__send_pre_notice_post",
         "parameters": [
           {
@@ -42440,7 +42442,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new candidate record.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. Cached for 24 hours.\n\n**Required scope:** `candidates:write`",
+        "description": "Create a new candidate record.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. Cached for 7 days (ADR 0196).\n\n**Required scope:** `candidates:write`",
         "operationId": "create_candidate_api_v1_candidates_post",
         "parameters": [
           {
@@ -42579,6 +42581,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -42753,6 +42756,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -42918,6 +42922,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -44197,7 +44202,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new background check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `checks:write`",
+        "description": "Create a new background check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `checks:write`",
         "operationId": "create_check_api_v1_checks_post",
         "parameters": [
           {
@@ -44408,6 +44413,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -44630,6 +44636,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -45859,6 +45866,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ]
@@ -46733,6 +46741,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -46916,6 +46925,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ]
@@ -46928,7 +46938,7 @@
     },
     "/api/v1/checks/{check_id}/submit": {
       "post": {
-        "description": "Submit a check for processing.\n\n**Idempotency:** Pass an ``Idempotency-Key`` header (UUID) to make\nthis request idempotent. A retried submit returns the cached\nresponse with ``Idempotency-Replayed: true`` instead of double-\nrecording a submission attempt in the audit trail. Keys expire\nafter 24 hours.\n\n**Required scope:** `checks:write`",
+        "description": "Submit a check for processing.\n\n**Idempotency:** Pass an ``Idempotency-Key`` header (UUID) to make\nthis request idempotent. A retried submit returns the cached\nresponse with ``Idempotency-Replayed: true`` instead of double-\nrecording a submission attempt in the audit trail. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `checks:write`",
         "operationId": "submit_check_api_v1_checks__check_id__submit_post",
         "parameters": [
           {
@@ -47126,6 +47136,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -48426,7 +48437,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a hosted consent session for a background check.\n\nGenerates a secure token that the candidate uses to access the consent page.\nThe session has a configurable TTL (default 72h) after which it auto-expires.\n\n**Important:** Share the returned `hosted_url` privately with the candidate.\nSubsequent GET requests omit the signing credential. Use the resume\nendpoint to replace a lost link for an unsigned session.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `consent_sessions:write`",
+        "description": "Create a hosted consent session for a background check.\n\nGenerates a secure token that the candidate uses to access the consent page.\nThe session has a configurable TTL (default 72h) after which it auto-expires.\n\n**Important:** Share the returned `hosted_url` privately with the candidate.\nSubsequent GET requests omit the signing credential. Use the resume\nendpoint to replace a lost link for an unsigned session.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `consent_sessions:write`",
         "operationId": "create_consent_session_api_v1_consent_sessions_post",
         "parameters": [
           {
@@ -48595,6 +48606,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -48966,6 +48978,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -52766,7 +52779,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "C-2: Consumer-initiated dispute filing.\n\nPass an ``Idempotency-Key`` header (UUID) to make this request idempotent.\nA retry with the same key returns the cached response with\n``Idempotency-Replayed: true``. Keys are scoped per consumer and expire\nafter 24 hours.",
+        "description": "C-2: Consumer-initiated dispute filing.\n\nPass an ``Idempotency-Key`` header (UUID) to make this request idempotent.\nA retry with the same key returns the cached response with\n``Idempotency-Replayed: true``. Keys are scoped per consumer and expire\nafter 7 days (ADR 0196).",
         "operationId": "create_consumer_dispute_api_v1_consumer_disputes_post",
         "parameters": [
           {
@@ -52949,6 +52962,11 @@
           ],
           "404": [
             "NOT_FOUND"
+          ],
+          "409": [
+            "EVIDENCE_DETACHED",
+            "DISPUTE_ALREADY_ACTIVE",
+            "DISPUTE_QUOTA_EXCEEDED"
           ],
           "422": [
             "REPORT_SUPERSEDED",
@@ -53225,6 +53243,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_NOT_RESOLVED"
           ]
         },
         "x-required-org-roles": [
@@ -53427,6 +53448,11 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "EVIDENCE_DETACHED",
+            "DISPUTE_NOT_CONTESTABLE",
+            "FRIVOLOUS_CONTEST_WINDOW_CLOSED"
           ]
         },
         "x-required-org-roles": [
@@ -54001,6 +54027,13 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_NOT_ACTIVE",
+            "EVIDENCE_DETACHED"
+          ],
+          "422": [
+            "EVIDENCE_LIMIT_REACHED"
           ]
         },
         "x-required-org-roles": [
@@ -54203,6 +54236,12 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_NOT_ACTIVE"
+          ],
+          "422": [
+            "EVIDENCE_LIMIT_REACHED"
           ]
         },
         "x-required-org-roles": [
@@ -54404,6 +54443,13 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "DISPUTE_NOT_ACTIVE",
+            "EVIDENCE_RECEIVED_BY_CRA"
           ]
         },
         "x-required-org-roles": [
@@ -55483,7 +55529,10 @@
           ],
           "409": [
             "DISPUTE_NOT_EXTENDABLE_IN_STATE",
-            "EXTENSION_ALREADY_GRANTED"
+            "EXTENSION_AT_STATUTORY_MAXIMUM",
+            "EXTENSION_DEADLINE_ALREADY_PASSED",
+            "DISPUTE_MISSING_FILING_DATE",
+            "EVIDENCE_DETACHED"
           ],
           "422": [
             "ADDITIONAL_EVIDENCE_REQUIRED"
@@ -56013,7 +56062,7 @@
             "NOT_FOUND"
           ],
           "409": [
-            "CONFLICT"
+            "CONSUMER_STATEMENT_NOT_AVAILABLE"
           ],
           "422": [
             "VALIDATION_ERROR"
@@ -62595,7 +62644,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new dispute for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `disputes:write`",
+        "description": "Create a new dispute for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `disputes:write`",
         "operationId": "create_dispute_api_v1_disputes_post",
         "parameters": [
           {
@@ -62678,6 +62727,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "412": {
             "content": {
@@ -62768,14 +62827,16 @@
           "404": [
             "NOT_FOUND"
           ],
+          "409": [
+            "EVIDENCE_DETACHED",
+            "DISPUTE_ALREADY_ACTIVE",
+            "DISPUTE_QUOTA_EXCEEDED"
+          ],
           "422": [
             "VALIDATION_ERROR",
             "INVALID_DISPUTE_REASON",
             "EVIDENCE_REQUIRED",
             "IDEMPOTENCY_KEY_REUSED"
-          ],
-          "429": [
-            "DISPUTE_QUOTA_EXCEEDED"
           ]
         },
         "x-idempotent": true,
@@ -63008,6 +63069,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -63093,6 +63164,10 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_ALREADY_ACTIVE",
+            "DISPUTE_QUOTA_EXCEEDED"
           ]
         },
         "x-required-scopes": [
@@ -63600,7 +63675,8 @@
             "DISPUTE_NOT_EXTENDABLE_IN_STATE",
             "EXTENSION_AT_STATUTORY_MAXIMUM",
             "EXTENSION_DEADLINE_ALREADY_PASSED",
-            "DISPUTE_MISSING_FILING_DATE"
+            "DISPUTE_MISSING_FILING_DATE",
+            "EVIDENCE_DETACHED"
           ],
           "412": [
             "CONSUMER_CONSENT_REQUIRED"
@@ -64274,7 +64350,8 @@
           ],
           "409": [
             "DISPUTE_NOT_EXTENDABLE_IN_STATE",
-            "EXTENSION_ALREADY_GRANTED"
+            "EXTENSION_ALREADY_GRANTED",
+            "EVIDENCE_DETACHED"
           ],
           "422": [
             "ADDITIONAL_EVIDENCE_REQUIRED"
@@ -66944,7 +67021,7 @@
     },
     "/api/v1/furnishers/disputes/{dispute_id}/correct-identity": {
       "post": {
-        "description": "Submit a tenant-attested identity correction for an\nIDENTITY_DATA_MISMATCH dispute (#2405, ADR 0104).\n\nThe tenant furnished the identity data (ADR 0084 \u00a76) and this is\ntheir \u00a71681s-2-adjacent response channel. The attestation statement\nis written to the audit row; the dispute column is locked against\nsilent CRA-staff overwrite (ADR 0104 Q4). The CRA still decides the\ndispute (ADR 0085 step 2).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID)\nso a 502-retry does not file a second attestation. Keys expire after\n24 hours.\n\n**Required scope:** `disputes:write`",
+        "description": "Submit a tenant-attested identity correction for an\nIDENTITY_DATA_MISMATCH dispute (#2405, ADR 0104).\n\nThe tenant furnished the identity data (ADR 0084 \u00a76) and this is\ntheir \u00a71681s-2-adjacent response channel. The attestation statement\nis written to the audit row; the dispute column is locked against\nsilent CRA-staff overwrite (ADR 0104 Q4). The CRA still decides the\ndispute (ADR 0085 step 2).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID)\nso a 502-retry does not file a second attestation. Keys expire after\n7 days (ADR 0196).\n\n**Required scope:** `disputes:write`",
         "operationId": "correct_dispute_identity_api_v1_furnishers_disputes__dispute_id__correct_identity_post",
         "parameters": [
           {
@@ -75874,6 +75951,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -80398,7 +80476,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new adverse action for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "Create a new adverse action for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "create_adverse_action_api_v2_adverse_actions_post",
         "parameters": [
           {
@@ -80903,7 +80981,7 @@
     },
     "/api/v2/adverse-actions/{action_id}/cancel": {
       "post": {
-        "description": "R44-M10: Cancel an adverse action before final notice is sent.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across retries. Keys expire after 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "R44-M10: Cancel an adverse action before final notice is sent.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across retries. Keys expire after 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "cancel_adverse_action_api_v2_adverse_actions__action_id__cancel_post",
         "parameters": [
           {
@@ -81089,7 +81167,7 @@
     },
     "/api/v2/adverse-actions/{action_id}/complete": {
       "post": {
-        "description": "R32-10: Complete an adverse action (FINAL_SENT -> COMPLETED).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across network-level retries. Keys expire\nafter 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "R32-10: Complete an adverse action (FINAL_SENT -> COMPLETED).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) to\nmake this request idempotent across network-level retries. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "complete_adverse_action_api_v2_adverse_actions__action_id__complete_post",
         "parameters": [
           {
@@ -81275,7 +81353,7 @@
     },
     "/api/v2/adverse-actions/{action_id}/finalize": {
       "post": {
-        "description": "Finalize an adverse action after waiting period.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\nReturns 202 Accepted. The operation completes synchronously but returns 202\nto indicate the downstream effects (notification delivery, webhook dispatch)\nare asynchronous. Poll ``GET /adverse-actions/{action_id}`` for updated status,\nor subscribe to the ``adverse_action.finalized`` webhook event.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "Finalize an adverse action after waiting period.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\nReturns 202 Accepted. The operation completes synchronously but returns 202\nto indicate the downstream effects (notification delivery, webhook dispatch)\nare asynchronous. Poll ``GET /adverse-actions/{action_id}`` for updated status,\nor subscribe to the ``adverse_action.finalized`` webhook event.\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "finalize_adverse_action_api_v2_adverse_actions__action_id__finalize_post",
         "parameters": [
           {
@@ -81665,7 +81743,7 @@
     },
     "/api/v2/adverse-actions/{action_id}/resend-pre-notice": {
       "post": {
-        "description": "M4 (\u00a71681m(a)): re-send the pre-adverse notice after a failed delivery.\n\nWhen the original pre-notice bounced or was dropped, the consumer never\nreceived it. This endpoint queues a fresh pre-notice and resets the\n5-business-day waiting period clock to anchor on the new send time \u2014\npreserving the consumer's full statutory window from the first day they\ncan act on the notice.\n\nRequires the prior delivery to have a terminal failure state\n(``bounced``/``failed``). For deliveries that never confirmed but didn't\nfail, use ``/finalize`` with ``delivery_override_reason`` instead.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na 502-retry does not reset the \u00a71681m(a) waiting-period clock twice.\nKeys expire after 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "M4 (\u00a71681m(a)): re-send the pre-adverse notice after a failed delivery.\n\nWhen the original pre-notice bounced or was dropped, the consumer never\nreceived it. This endpoint queues a fresh pre-notice and resets the\n5-business-day waiting period clock to anchor on the new send time \u2014\npreserving the consumer's full statutory window from the first day they\ncan act on the notice.\n\nRequires the prior delivery to have a terminal failure state\n(``bounced``/``failed``). For deliveries that never confirmed but didn't\nfail, use ``/finalize`` with ``delivery_override_reason`` instead.\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na 502-retry does not reset the \u00a71681m(a) waiting-period clock twice.\nKeys expire after 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "resend_pre_notice_api_v2_adverse_actions__action_id__resend_pre_notice_post",
         "parameters": [
           {
@@ -82203,7 +82281,7 @@
     },
     "/api/v2/adverse-actions/{action_id}/send-pre-notice": {
       "post": {
-        "description": "R8-01: Send pre-adverse action notice (PRE_NOTICE_PENDING -> PRE_NOTICE_SENT).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na network-level retry after a 502 does not start a second \u00a71681m(a)\nwaiting-period clock. If a request with the same key was already\nprocessed, the cached response is returned with an\n`Idempotency-Replayed: true` header. Keys expire after 24 hours.\n\n**Required scope:** `adverse_actions:write`",
+        "description": "R8-01: Send pre-adverse action notice (PRE_NOTICE_PENDING -> PRE_NOTICE_SENT).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID) so\na network-level retry after a 502 does not start a second \u00a71681m(a)\nwaiting-period clock. If a request with the same key was already\nprocessed, the cached response is returned with an\n`Idempotency-Replayed: true` header. Keys expire after 7 days (ADR 0196).\n\n**Required scope:** `adverse_actions:write`",
         "operationId": "send_pre_notice_api_v2_adverse_actions__action_id__send_pre_notice_post",
         "parameters": [
           {
@@ -88810,7 +88888,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new candidate record.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. Cached for 24 hours.\n\n**Required scope:** `candidates:write`",
+        "description": "Create a new candidate record.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. Cached for 7 days (ADR 0196).\n\n**Required scope:** `candidates:write`",
         "operationId": "create_candidate_api_v2_candidates_post",
         "parameters": [
           {
@@ -88949,6 +89027,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -89123,6 +89202,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -89288,6 +89368,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -90621,7 +90702,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new background check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `checks:write`",
+        "description": "Create a new background check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `checks:write`",
         "operationId": "create_check_api_v2_checks_post",
         "parameters": [
           {
@@ -90832,6 +90913,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -91054,6 +91136,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -92283,6 +92366,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ]
@@ -93157,6 +93241,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -93340,6 +93425,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ]
@@ -93352,7 +93438,7 @@
     },
     "/api/v2/checks/{check_id}/submit": {
       "post": {
-        "description": "Submit a check for processing.\n\n**Idempotency:** Pass an ``Idempotency-Key`` header (UUID) to make\nthis request idempotent. A retried submit returns the cached\nresponse with ``Idempotency-Replayed: true`` instead of double-\nrecording a submission attempt in the audit trail. Keys expire\nafter 24 hours.\n\n**Required scope:** `checks:write`",
+        "description": "Submit a check for processing.\n\n**Idempotency:** Pass an ``Idempotency-Key`` header (UUID) to make\nthis request idempotent. A retried submit returns the cached\nresponse with ``Idempotency-Replayed: true`` instead of double-\nrecording a submission attempt in the audit trail. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `checks:write`",
         "operationId": "submit_check_api_v2_checks__check_id__submit_post",
         "parameters": [
           {
@@ -93550,6 +93636,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -94900,7 +94987,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a hosted consent session for a background check.\n\nGenerates a secure token that the candidate uses to access the consent page.\nThe session has a configurable TTL (default 72h) after which it auto-expires.\n\n**Important:** Share the returned `hosted_url` privately with the candidate.\nSubsequent GET requests omit the signing credential. Use the resume\nendpoint to replace a lost link for an unsigned session.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `consent_sessions:write`",
+        "description": "Create a hosted consent session for a background check.\n\nGenerates a secure token that the candidate uses to access the consent page.\nThe session has a configurable TTL (default 72h) after which it auto-expires.\n\n**Important:** Share the returned `hosted_url` privately with the candidate.\nSubsequent GET requests omit the signing credential. Use the resume\nendpoint to replace a lost link for an unsigned session.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `consent_sessions:write`",
         "operationId": "create_consent_session_api_v2_consent_sessions_post",
         "parameters": [
           {
@@ -95069,6 +95156,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -95440,6 +95528,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],
@@ -99484,7 +99573,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "C-2: Consumer-initiated dispute filing.\n\nPass an ``Idempotency-Key`` header (UUID) to make this request idempotent.\nA retry with the same key returns the cached response with\n``Idempotency-Replayed: true``. Keys are scoped per consumer and expire\nafter 24 hours.",
+        "description": "C-2: Consumer-initiated dispute filing.\n\nPass an ``Idempotency-Key`` header (UUID) to make this request idempotent.\nA retry with the same key returns the cached response with\n``Idempotency-Replayed: true``. Keys are scoped per consumer and expire\nafter 7 days (ADR 0196).",
         "operationId": "create_consumer_dispute_api_v2_consumer_disputes_post",
         "parameters": [
           {
@@ -99677,6 +99766,11 @@
           ],
           "404": [
             "NOT_FOUND"
+          ],
+          "409": [
+            "EVIDENCE_DETACHED",
+            "DISPUTE_ALREADY_ACTIVE",
+            "DISPUTE_QUOTA_EXCEEDED"
           ],
           "422": [
             "REPORT_SUPERSEDED",
@@ -99973,6 +100067,9 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_NOT_RESOLVED"
           ]
         },
         "x-required-org-roles": [
@@ -100185,6 +100282,11 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "EVIDENCE_DETACHED",
+            "DISPUTE_NOT_CONTESTABLE",
+            "FRIVOLOUS_CONTEST_WINDOW_CLOSED"
           ]
         },
         "x-required-org-roles": [
@@ -100789,6 +100891,13 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_NOT_ACTIVE",
+            "EVIDENCE_DETACHED"
+          ],
+          "422": [
+            "EVIDENCE_LIMIT_REACHED"
           ]
         },
         "x-required-org-roles": [
@@ -101001,6 +101110,12 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_NOT_ACTIVE"
+          ],
+          "422": [
+            "EVIDENCE_LIMIT_REACHED"
           ]
         },
         "x-required-org-roles": [
@@ -101212,6 +101327,13 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "DISPUTE_NOT_ACTIVE",
+            "EVIDENCE_RECEIVED_BY_CRA"
           ]
         },
         "x-required-org-roles": [
@@ -102351,7 +102473,10 @@
           ],
           "409": [
             "DISPUTE_NOT_EXTENDABLE_IN_STATE",
-            "EXTENSION_ALREADY_GRANTED"
+            "EXTENSION_AT_STATUTORY_MAXIMUM",
+            "EXTENSION_DEADLINE_ALREADY_PASSED",
+            "DISPUTE_MISSING_FILING_DATE",
+            "EVIDENCE_DETACHED"
           ],
           "422": [
             "ADDITIONAL_EVIDENCE_REQUIRED"
@@ -102911,7 +103036,7 @@
             "NOT_FOUND"
           ],
           "409": [
-            "CONFLICT"
+            "CONSUMER_STATEMENT_NOT_AVAILABLE"
           ],
           "422": [
             "VALIDATION_ERROR"
@@ -109910,7 +110035,7 @@
         "x-stability": "stable"
       },
       "post": {
-        "description": "Create a new dispute for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 24 hours.\n\n**Required scope:** `disputes:write`",
+        "description": "Create a new dispute for a check.\n\n**Idempotency:** Pass an `Idempotency-Key` header (UUID) to make this request\nidempotent. If a request with the same key was already processed, the cached\nresponse is returned with an `Idempotency-Replayed: true` header. Keys expire\nafter 7 days (ADR 0196).\n\n**Required scope:** `disputes:write`",
         "operationId": "create_dispute_api_v2_disputes_post",
         "parameters": [
           {
@@ -109993,6 +110118,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "412": {
             "content": {
@@ -110083,14 +110218,16 @@
           "404": [
             "NOT_FOUND"
           ],
+          "409": [
+            "EVIDENCE_DETACHED",
+            "DISPUTE_ALREADY_ACTIVE",
+            "DISPUTE_QUOTA_EXCEEDED"
+          ],
           "422": [
             "VALIDATION_ERROR",
             "INVALID_DISPUTE_REASON",
             "EVIDENCE_REQUIRED",
             "IDEMPOTENCY_KEY_REUSED"
-          ],
-          "429": [
-            "DISPUTE_QUOTA_EXCEEDED"
           ]
         },
         "x-idempotent": true,
@@ -110323,6 +110460,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -110408,6 +110555,10 @@
           "403": [
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "DISPUTE_ALREADY_ACTIVE",
+            "DISPUTE_QUOTA_EXCEEDED"
           ]
         },
         "x-required-scopes": [
@@ -110915,7 +111066,8 @@
             "DISPUTE_NOT_EXTENDABLE_IN_STATE",
             "EXTENSION_AT_STATUTORY_MAXIMUM",
             "EXTENSION_DEADLINE_ALREADY_PASSED",
-            "DISPUTE_MISSING_FILING_DATE"
+            "DISPUTE_MISSING_FILING_DATE",
+            "EVIDENCE_DETACHED"
           ],
           "412": [
             "CONSUMER_CONSENT_REQUIRED"
@@ -111589,7 +111741,8 @@
           ],
           "409": [
             "DISPUTE_NOT_EXTENDABLE_IN_STATE",
-            "EXTENSION_ALREADY_GRANTED"
+            "EXTENSION_ALREADY_GRANTED",
+            "EVIDENCE_DETACHED"
           ],
           "422": [
             "ADDITIONAL_EVIDENCE_REQUIRED"
@@ -114301,7 +114454,7 @@
     },
     "/api/v2/furnishers/disputes/{dispute_id}/correct-identity": {
       "post": {
-        "description": "Submit a tenant-attested identity correction for an\nIDENTITY_DATA_MISMATCH dispute (#2405, ADR 0104).\n\nThe tenant furnished the identity data (ADR 0084 \u00a76) and this is\ntheir \u00a71681s-2-adjacent response channel. The attestation statement\nis written to the audit row; the dispute column is locked against\nsilent CRA-staff overwrite (ADR 0104 Q4). The CRA still decides the\ndispute (ADR 0085 step 2).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID)\nso a 502-retry does not file a second attestation. Keys expire after\n24 hours.\n\n**Required scope:** `disputes:write`",
+        "description": "Submit a tenant-attested identity correction for an\nIDENTITY_DATA_MISMATCH dispute (#2405, ADR 0104).\n\nThe tenant furnished the identity data (ADR 0084 \u00a76) and this is\ntheir \u00a71681s-2-adjacent response channel. The attestation statement\nis written to the audit row; the dispute column is locked against\nsilent CRA-staff overwrite (ADR 0104 Q4). The CRA still decides the\ndispute (ADR 0085 step 2).\n\n**Idempotency (ADR 0109):** Pass an `Idempotency-Key` header (UUID)\nso a 502-retry does not file a second attestation. Keys expire after\n7 days (ADR 0196).\n\n**Required scope:** `disputes:write`",
         "operationId": "correct_dispute_identity_api_v2_furnishers_disputes__dispute_id__correct_identity_post",
         "parameters": [
           {
@@ -123539,6 +123692,7 @@
             "SUBSCRIPTION_SUSPENDED"
           ],
           "403": [
+            "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
           ],

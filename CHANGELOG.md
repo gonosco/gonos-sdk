@@ -50,6 +50,10 @@ policy in [`docs/SDK_VERSIONING.md`](https://github.com/gonosco/gonos/blob/main/
   `integration_circuit_breakers` property is removed from `HealthCheckResponse`.
   Integrators should remove references to that field.
 
+- **Adverse-action webhooks.** Removed the `AdverseActionCreatedPayload`
+  type because the current API no longer advertises `adverse_action.created`.
+  Update consumers to use the lifecycle events listed in the API catalog.
+
 ### Added
 
 - **Identity Sandbox integration guide** with durable identifiers, verified
