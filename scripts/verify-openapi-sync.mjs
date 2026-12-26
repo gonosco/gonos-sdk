@@ -15,7 +15,9 @@
  *   1. Fetches ``openapi.json`` from gonosco/gonos@main via the GitHub
  *      Contents API with the ``application/vnd.github.v3.raw`` accept
  *      header. The gonos repo is private, so this requires a
- *      ``GITHUB_TOKEN`` env var with ``repo`` scope. ``raw.githubusercontent.com``
+ *      ``GONOS_OPENAPI_READ_TOKEN`` env var with read-only Contents access to
+ *      gonosco/gonos. Local authenticated GitHub CLI tokens are also accepted.
+ *      ``raw.githubusercontent.com``
  *      returns 404 without auth and is not a usable fallback.
  *   2. Byte-compares to the committed ``openapi.json`` at the repo root.
  *   3. Exits 0 on match, 1 on drift with a diff hint.
@@ -48,12 +50,12 @@ if (offline) {
   process.exit(0);
 }
 
-const githubToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+const githubToken = process.env.GONOS_OPENAPI_READ_TOKEN || process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 if (!githubToken) {
   console.error(
-    `openapi-sync: GITHUB_TOKEN (or GH_TOKEN) not set — gonos is a ` +
+    `openapi-sync: GONOS_OPENAPI_READ_TOKEN (or GITHUB_TOKEN/GH_TOKEN) not set — gonos is a ` +
       `private repo so the GitHub Contents API refuses anonymous reads. ` +
-      `Set the env var with 'repo' scope, or pass --offline to skip ` +
+      `Provide a credential with read-only Contents access, or pass --offline to skip ` +
       `deliberately (publish log records the skip).`,
   );
   process.exit(1);
@@ -77,7 +79,7 @@ async function main() {
       console.error(
         `openapi-sync: FAILED to fetch upstream openapi.json ` +
           `(status ${response.status}). URL: ${UPSTREAM_URL}\n` +
-          `If this is a 401/403, the GITHUB_TOKEN lacks 'repo' scope on ` +
+          `If this is a 401/403, the credential may lack Contents read access to ` +
           `gonosco/gonos.`,
       );
       process.exit(1);

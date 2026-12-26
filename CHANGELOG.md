@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
-**Next release is 0.9.0 (semver-major).** Three breaking changes ship
+**0.9.0 (pre-1.0 breaking cutover).** The planned breaking changes ship
 together; one consolidated migration list below, per the hard-break
 policy in [`docs/SDK_VERSIONING.md`](https://github.com/gonosco/gonos/blob/main/docs/SDK_VERSIONING.md)
 (canonical) and ADR 0187.
@@ -46,14 +46,32 @@ policy in [`docs/SDK_VERSIONING.md`](https://github.com/gonosco/gonos/blob/main/
   smaller than the carrying cost of a second surface. Python stays
   `client.adverse_actions` — idiomatic per language.
 
+- **Public health contract synchronization.** The optional
+  `integration_circuit_breakers` property is removed from `HealthCheckResponse`.
+  Integrators should remove references to that field.
+
+- **Adverse-action webhooks.** Removed the `AdverseActionCreatedPayload`
+  type because the current API no longer advertises `adverse_action.created`.
+  Update consumers to use the lifecycle events listed in the API catalog.
+
 ### Added
+
+- **Identity Sandbox integration guide** with durable identifiers, verified
+  callback setup, signed lifecycle notifications, scoped authoritative status
+  reconciliation and credential separation. Added Identity-specific header
+  adapter regression checks (#161, #162).
+
+- Updated the retry-safe operation inventory from the authoritative public
+  contract. Candidate upsert by external ID is no longer advertised as an
+  automatically replay-safe write. This preserves the existing fail-closed
+  behavior when a write outcome is uncertain.
 
 - **`scripts/verify-openapi-sync.mjs`** — pre-publish gate that
   byte-compares the committed `openapi.json` against gonos main's
   current spec via the GitHub Contents API. Wired into
   `scripts/verify-package.sh` so a publish against a stale snapshot
-  fails before the tarball is minted. Requires `GITHUB_TOKEN` (gonos
-  is private); `--offline` or `OPENAPI_SYNC_OFFLINE=1` skips.
+  fails before the tarball is minted. Requires a read-only upstream Contents credential (gonos is private).
+  CI and release build use the `GONOS_OPENAPI_READ_TOKEN` Actions secret.
 
 - **Contract guard** (`test/list-item-schemas.test.ts`) — walks every
   `list()` method and asserts its declared item type matches

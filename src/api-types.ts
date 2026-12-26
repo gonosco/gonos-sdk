@@ -118,7 +118,6 @@ export type CheckCompletedPayload = Schemas["CheckCompletedPayload"];
 export type CheckUpdatedPayload = Schemas["CheckUpdatedPayload"];
 export type ConsentSignedPayload = Schemas["ConsentSignedPayload"];
 export type ReportReadyPayload = Schemas["ReportReadyPayload"];
-export type AdverseActionCreatedPayload = Schemas["AdverseActionCreatedPayload"];
 export type AdverseActionPreNoticeSentPayload = Schemas["AdverseActionPreNoticeSentPayload"];
 export type AdverseActionFinalizedPayload = Schemas["AdverseActionFinalizedPayload"];
 export type AdverseActionCompletedPayload = Schemas["AdverseActionCompletedPayload"];

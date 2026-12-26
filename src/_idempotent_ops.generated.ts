@@ -44,6 +44,4 @@ export const IDEMPOTENT_OPS: readonly (readonly [string, string])[] = [
   ["POST", "/api/v2/furnishers/disputes/{dispute_id}/correct-identity"],
   ["POST", "/api/v2/screenings"],
   ["POST", "/api/v2/webhooks"],
-  ["PUT", "/api/v1/candidates/by-external-id/{external_id}"],
-  ["PUT", "/api/v2/candidates/by-external-id/{external_id}"],
 ] as const;
