@@ -596,6 +596,31 @@ reading the SDK code between upgrades — the CHANGELOG at upgrade time
 is where the signal lands. ADR 0187 on the gonos repo is canonical;
 ``docs/SDK_VERSIONING.md`` there is the day-to-day reference.
 
+## Releasing
+
+TS releases run `.github/workflows/release-npm.yml`, triggered by
+pushing a tag matching `sdk-ts-v*` on this repo. The workflow builds
+and verifies the tarball, then publishes to the `npm` environment with
+npm Sigstore provenance via `--provenance` (OIDC-only, no tokens).
+
+**Publish authorization gate.** On a GitHub Team or Enterprise plan,
+the `npm` environment could gate publishes behind a required reviewer
+(Settings → Environments → Required reviewers) — a release engineer
+would approve each publish before the `publish` job runs. This repo is
+on Free, so environment reviewer rules are unavailable and the
+equivalent gate is a **tag-protection ruleset** named
+`sdk-release-tags-admins-only` (Settings → Rules → Rulesets) that
+blocks creation/deletion of tags matching `refs/tags/sdk-ts-v*` for
+everyone except Admin and Organization Admin roles. Only an admin can
+push the `sdk-ts-v*` tag that triggers `release-npm.yml`, which is the
+practical "no publish without authorization" line for the TS SDK today.
+Upgrading the plan would let this be replaced with an env-reviewer gate
+so a non-admin release engineer could cut releases with admin approval.
+
+The Python equivalent — a `sdk-v*` tag-protection ruleset on
+`gonosco/gonos`, same shape — gates `release-pypi.yml` there. See
+`docs/SDK_RELEASE.md` on the gonos repo for the full release runbook.
+
 ## Building
 
 ```bash
