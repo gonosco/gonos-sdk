@@ -74,6 +74,8 @@ jobs:
         run: npm test
 
       - name: Verify tarball
+        env:
+          GONOS_OPENAPI_READ_TOKEN: ${{ secrets.GONOS_OPENAPI_READ_TOKEN }}
         run: bash scripts/verify-package.sh
 
   publish:

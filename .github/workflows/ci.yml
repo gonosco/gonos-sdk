@@ -78,6 +78,7 @@ jobs:
         # in 0.1.0 (see repo history + gonos issue #711).
         env:
           SDK_VERIFY_DENO: ${{ matrix.node == '24' }}
+          GONOS_OPENAPI_READ_TOKEN: ${{ secrets.GONOS_OPENAPI_READ_TOKEN }}
         run: bash scripts/verify-package.sh
 
       # Separate shipped dependency risk from build/test supply-chain risk.

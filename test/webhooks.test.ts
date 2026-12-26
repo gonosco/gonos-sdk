@@ -236,6 +236,19 @@ describe("verifyIdentitySandboxWebhook", () => {
     const fixture = signed(event);
     expect(verifyIdentitySandboxWebhook(fixture)).toEqual(event);
     expect(verifyIdentitySandboxWebhook({ ...fixture, headers: new Headers(fixture.headers) })).toEqual(event);
+    const nodeHeaders = Object.fromEntries(
+      Object.entries(fixture.headers).map(([name, value]) => [name.toUpperCase(), [value]]),
+    );
+    expect(verifyIdentitySandboxWebhook({ ...fixture, headers: nodeHeaders })).toEqual(event);
+    expect(verifyIdentitySandboxWebhook({ ...fixture, headers: {
+      ...fixture.headers, "webhook-id": [event.event_id, event.event_id],
+    } })).toBeNull();
+    expect(verifyIdentitySandboxWebhook({ ...fixture, headers: {
+      ...fixture.headers, "Webhook-Id": event.event_id,
+    } })).toBeNull();
+    const duplicateHeaders = new Headers(fixture.headers);
+    duplicateHeaders.append("webhook-id", event.event_id);
+    expect(verifyIdentitySandboxWebhook({ ...fixture, headers: duplicateHeaders })).toBeNull();
     expect(verifyIdentitySandboxWebhook({ ...fixture, secret: "whsec_" })).toBeNull();
     expect(verifyIdentitySandboxWebhook({ ...fixture, payload: fixture.payload + " " })).toBeNull();
     expect(verifyIdentitySandboxWebhook(signed({ ...event, environment: "live" }))).toBeNull();

@@ -8,10 +8,10 @@ API. Mirrors the Python SDK shape so docs and examples translate 1:1.
 Typed resource namespaces (`client.candidates`, `client.checks`,
 `client.consent`, `client.reports`, `client.adverseActions`,
 `client.disputes`, `client.webhooks`, `client.billing`, `client.analytics`,
-`client.exports`, `client.usage`) mirror the Python SDK 1:1, alongside the
+`client.exports`, `client.usage`, `client.identitySandbox`) mirror the Python SDK 1:1, alongside the
 typed error hierarchy and request lifecycle. For endpoints not yet wrapped by
 a resource, the low-level `client.request(...)` remains available (optionally
-typed via `api.d.ts`, see below).
+typed via named aliases or `components`, see below).
 
 ## Install
 
@@ -235,7 +235,7 @@ enforces its authoritative state; the SDK does not supply legal advice or
 replace that validation. Handle errors by status/code and correlation ID;
 do not log applicant data, secrets, hosted URLs or raw error details.
 
-**Migration (unreleased):** `checks.create()` now requires an explicit
+**Migration in 0.8.0:** `checks.create()` now requires an explicit
 `permissible_purpose` and affirmative `purpose_certification`. Employment
 also requires `certification_text_hash`. The default package remains
 `standard`. Missing evidence is rejected locally before any network request.
@@ -315,6 +315,111 @@ that the receiver verifies its signature and returns 2xx.
 
 See the [changelog](CHANGELOG.md) for SDK release notes.
 
+## Identity sandbox (server-side)
+
+Use `client.identitySandbox` to exercise the hosted Identity journey with
+synthetic fixtures only. Confirm Identity is enabled for your sandbox
+organization. Store a Sandbox key with `identity_sandbox:exercise` in your
+server-side secret store. See the [setup steps](#identity-sandbox-callback-and-webhook-setup)
+below for registering a callback and receiver.
+
+```typescript
+import { GonosClient, getIdentitySandboxHostedUrl } from "@gonos/sdk";
+import type { IdentitySandboxCreatedResponse } from "@gonos/sdk";
+
+const identity = new GonosClient({
+  apiKey: process.env.GONOS_IDENTITY_SANDBOX_KEY!,
+  baseUrl: "https://sandbox-api.gonos.co",
+}).identitySandbox;
+
+async function startIdentity(
+  requestId: string,
+  persistBinding: (receipt: IdentitySandboxCreatedResponse) => Promise<void>,
+) {
+  // Generate and durably store a UUIDv7 for this authenticated user's
+  // exercise first. Reuse that same request ID on a creation retry.
+  const receipt = await identity.create({ request_id: requestId });
+  if (receipt.environment !== "sandbox" || receipt.synthetic !== true) {
+    throw new Error("Expected a synthetic sandbox verification");
+  }
+  // Associate the verification, subject, initial attempt, expiry and
+  // initial revision (0) with the current user in your database.
+  await persistBinding(receipt);
+  const handoff = await identity.issueHandoff(receipt.verification_id);
+  return getIdentitySandboxHostedUrl(handoff, "https://sandbox-api.gonos.co");
+}
+
+async function reconcileIdentity(
+  binding: IdentitySandboxCreatedResponse & { revision: number },
+) {
+  const result = await identity.get(binding.verification_id);
+  if (
+    result.verification_id !== binding.verification_id ||
+    result.subject_id !== binding.subject_id ||
+    result.environment !== "sandbox" ||
+    result.synthetic !== true ||
+    result.revision < binding.revision
+  ) {
+    throw new Error("Identity sandbox binding mismatch");
+  }
+  return result;
+}
+```
+
+Redirect the applicant to the returned hosted URL. Treat the entire URL as
+an expiring single-use credential and keep it out of logs and analytics.
+If the handoff expires or is lost, check the current verification using
+`get` before issuing another handoff for the same binding. Creation request
+IDs are valid for 24 hours. The receipt carries the verification expiry.
+On return to your registered callback, authenticate the user, load their
+stored binding and reconcile with `get`. Ignore result hints in callback
+parameters. Persist the latest authoritative revision atomically so that
+older responses cannot overwrite newer ones. A synthetic `verified` result
+cannot authorize live eligibility or a live charge.
+
+### Identity sandbox callback and webhook setup
+
+Use a separate temporary Sandbox setup key with `identity_sandbox:exercise`,
+`domains:write` and `webhooks:write`. In the steps below, `setup` is a separate
+`GonosClient` initialized with that temporary key. Revoke it after setup or renewal.
+
+1. Call `setup.identitySandbox.challengeReturnUrl(exactHttpsCallback)`.
+   Publish the exact `challenge` as `text/plain` at the returned `proof_url`
+   before `expires_at`. Then call `setup.identitySandbox.registerReturnUrl`
+   with that same callback. Successful HTTPS proof lasts seven days. Renew
+   before expiry by requesting a new challenge and registering the same URL.
+2. Create a dedicated HTTPS webhook receiver using `setup.webhooks.create`
+   with an empty general event subscription list. Enable sandbox delivery,
+   save the endpoint signing secret in your server secret store, and call
+   `setup.webhooks.verify(endpointId)`. Verify the signed ownership challenge
+   and echo its nonce as described in the [webhook guide](https://gonos.co/docs/webhooks).
+3. After ownership is verified, call
+   `setup.identitySandbox.setWebhookEnrollment(endpointId, true)`.
+   Keep the runtime key separate and revoke the temporary setup key.
+
+For lifecycle notifications, use the raw request body and the original Fetch
+`Headers` or Node header record. The Identity-specific verifier also checks
+that the signed envelope is a synthetic Sandbox event.
+
+```typescript
+import { verifyIdentitySandboxWebhook } from "@gonos/sdk";
+
+async function readIdentityNotification(request: Request) {
+  const rawBody = await request.text();
+  return verifyIdentitySandboxWebhook({
+    payload: rawBody,
+    headers: request.headers,
+    secret: process.env.GONOS_IDENTITY_WEBHOOK_SECRET!,
+  });
+}
+```
+
+Reject invalid lifecycle notifications. Deduplicate authenticated events by
+`event_id` (the signed `webhook-id`) and durably enqueue reconciliation
+against the bound verification before acknowledging delivery. A webhook
+status is a notification. The scoped GET is authoritative. Handle the
+separate signed ownership challenge using the general webhook verifier.
+
 ## Page through candidates
 
 ```typescript
@@ -334,7 +439,7 @@ and `analytics.get_timeseries()`. The older paths behind
 deployments that implement them. See the method comments for the deprecated
 `billing.get_subscription()` and `disputes.add_evidence()` alternatives.
 
-## OpenAPI response migration (unreleased)
+## OpenAPI response migration
 
 The refreshed generated types reflect the API's December 9 bounded-list
 contract. Existing applications using the raw exported types or custom
@@ -362,7 +467,7 @@ deployment and entitlement verification.
 
 ## Typed request/response shapes
 
-Spec-accurate types for every operation, generated from the committed
+Spec-accurate schema types generated from the committed
 `openapi.json` and exported at the package root:
 
 ```typescript
@@ -374,16 +479,14 @@ import type {
   ErrorEnvelope,
 } from "@gonos/sdk";
 
-// Full spec surface — dive in when you need something not aliased above.
-import type { paths, components } from "@gonos/sdk";
-type BulkImportBody =
-  paths["/api/v1/candidates/bulk"]["post"]["requestBody"]["content"]["application/json"];
-
-// Generic helpers for one-off operations without naming a schema:
-import type { RequestBody, ResponseBody } from "@gonos/sdk";
-type CreateBody = RequestBody<"/api/v1/candidates", "post">;
-type GetOk = ResponseBody<"/api/v1/candidates/{candidate_id}", "get">;
+// Use the component schema catalog when a named alias is unavailable.
+import type { components } from "@gonos/sdk";
+type CandidateSchema = components["schemas"]["CandidateResponse"];
 ```
+
+The package exports the component schema catalog and named aliases. For the
+full OpenAPI path and operation types, generate your own types from the spec
+committed in the SDK repository using `npx openapi-typescript openapi.json`.
 
 The generated types are the source of truth. The older hand-written
 interfaces in `models.ts` (`Candidate`, `Check`, etc.) are kept for
