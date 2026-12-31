@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **OpenAPI contract synced to gonos main at
+  [`c05eee4db`](https://github.com/gonosco/gonos/commit/c05eee4db).**
+  Catches the SDK snapshot up to several additive schema and route
+  changes landed upstream since `0144c42 Refresh 0.9.0 contract and
+  remove obsolete webhook alias`. Additive: new schemas
+  `ConsentFlowDisclosureBundle` (native-signing SDK beta per ADR 0213),
+  `ConsumerAliasDedupMatch`, `ConsumerSupportCategory`,
+  `ConsumerSupportReceipt`, `ConsumerSupportRequest`,
+  `PublicContactRequest`, `SupportDiagnosticErrorCode`,
+  `SupportDiagnosticsOptIn`; new `disclosure_bundle` field inlined on
+  `ConsentSessionResponse`. Subtractive: 15 v2 consumer-portal paths
+  (e.g. `/api/v2/consumer/kba/sessions/{session_id}/submit`,
+  `/api/v2/consumer/me`, `/api/v2/consumer/reports`) removed from the
+  public contract — none of them were wrapped by this SDK (grep in
+  `src/` and `test/` confirms no references), so no consumer-facing
+  type surface changes. `src/api.ts` regenerates on `prebuild` /
+  `pretest` so no manual regeneration step for consumers.
+
 ## 0.9.0
 
 **0.9.0 (pre-1.0 breaking cutover).** The planned breaking changes ship

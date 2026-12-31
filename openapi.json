@@ -7704,6 +7704,50 @@
         "title": "ConsentFlowBranding",
         "type": "object"
       },
+      "ConsentFlowDisclosureBundle": {
+        "description": "Native-signing SDK disclosure bundle (#3822, ADR 0213).\n\nReturned by ``GET /consent-flow/{token}/disclosure-bundle``. The SDK\nrenders ``disclosure_text`` verbatim, attests ``content_hash`` back\nat signing time, and verifies ``signature`` against its bundled\nGonos public key before trusting the content. Server is the\nauthority for disclosure text; SDK is a renderer.",
+        "properties": {
+          "content_hash": {
+            "description": "Hex-encoded SHA-256 of ``canonicalize_disclosure_text(text)``. The SDK includes this in its signed consent attestation at signing time; Gonos verifies at submission.",
+            "title": "Content Hash",
+            "type": "string",
+            "x-added-in": "2026-12-31"
+          },
+          "content_version": {
+            "description": "Disclosure version resolved for this session.",
+            "title": "Content Version",
+            "type": "string",
+            "x-added-in": "2026-12-31"
+          },
+          "disclosure_text": {
+            "description": "The exact FCRA disclosure text the SDK must render verbatim. Composed server-side from the hosted-page resolver so SDK and hosted page agree byte-for-byte on what counts as the same disclosure for a given version + state + locale.",
+            "title": "Disclosure Text",
+            "type": "string",
+            "x-added-in": "2026-12-31"
+          },
+          "locale": {
+            "description": "Locale resolved for this session.",
+            "title": "Locale",
+            "type": "string",
+            "x-added-in": "2026-12-31"
+          },
+          "signature": {
+            "description": "Base64-encoded Ed25519 signature over the 32 binary bytes of the SHA-256 digest \u2014 i.e. ``bytes.fromhex(content_hash)``, NOT ``content_hash.encode()``. The SDK must hex-decode the ``content_hash`` field before verifying; verifying against the UTF-8 encoding of the hex string will fail every time. Verified with the bundled Gonos public key before trusting the content.",
+            "title": "Signature",
+            "type": "string",
+            "x-added-in": "2026-12-31"
+          }
+        },
+        "required": [
+          "disclosure_text",
+          "content_hash",
+          "content_version",
+          "locale",
+          "signature"
+        ],
+        "title": "ConsentFlowDisclosureBundle",
+        "type": "object"
+      },
       "ConsentFlowPublicResponse": {
         "description": "Session info returned to the candidate on the hosted consent page.\n\nExcludes internal fields (organization_id, token, ip_address, user_agent).\nIncludes only what the candidate needs to review and sign the disclosure.",
         "properties": {
@@ -7843,6 +7887,13 @@
             "title": "Return Url",
             "x-added-in": "2026-03-11"
           },
+          "ssn_full_needed": {
+            "default": false,
+            "description": "Whether the candidate must supply a full nine-digit SSN for this check because its package includes InformData SSN Trace.",
+            "title": "Ssn Full Needed",
+            "type": "boolean",
+            "x-added-in": "2026-12-29"
+          },
           "ssn_last_four_needed": {
             "default": false,
             "description": "Whether the candidate needs to supply missing SSN last four digits.",
@@ -7952,6 +8003,20 @@
             "title": "Signature Data",
             "type": "string",
             "x-added-in": "2026-03-11"
+          },
+          "ssn_full": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{9}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Full 9-digit SSN for the SSN Trace vendor path. Transient \u2014 never stored on the candidate row; encrypted end-to-end through the dispatch pipeline. Required when the check carries an SSN Trace item (``ssn_full_needed`` in the public response). (#3766)",
+            "title": "Ssn Full",
+            "x-added-in": "2026-12-29"
           },
           "ssn_last_four": {
             "anyOf": [
@@ -8899,6 +8964,18 @@
             "type": "string",
             "x-added-in": "2026-03-11"
           },
+          "disclosure_bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentFlowDisclosureBundle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Native-signing SDK disclosure bundle (#3834, ADR 0213) \u2014 the same payload ``GET /consent-flow/{token}/disclosure-bundle`` returns, inlined on the create response so the SDK closes its offline window between session creation and signing-modal paint. Populated only when ``native_signing_sdk_beta_enabled`` is on AND disclosure resolution succeeds for the session's version + locale + state; ``None`` otherwise. Only present on the CREATE response \u2014 the detail/cancel/extend routes always return ``None`` (same single-shot shape as ``token`` and ``hosted_url``). SDK beta integrators should cache the bundle at create and refetch via the standalone endpoint on crash, new-device resume, or if signature verification fails \u2014 a cached response replayed within the idempotency window (ADR 0196, 7 days) carries the original signature, which the SDK may be unable to verify after a mid-window key rotation.",
+            "x-added-in": "2026-12-31"
+          },
           "disclosure_type": {
             "title": "Disclosure Type",
             "type": "string",
@@ -9241,6 +9318,35 @@
         ],
         "title": "ConsentStatus",
         "type": "string"
+      },
+      "ConsumerAliasDedupMatch": {
+        "description": "One \u00a71681e(b) alternate-name match on a consumer-facing report.\n\nWritten by ``services.report.assembly.dedup_records`` into\n``Report.summary[\"alias_dedup_matches\"]`` whenever an alias-wave search\n(AKA, #3737) contributed to a surviving record. The consumer-facing\nprojection exposes which items the match covers and under which\nalternate names, so the \"Found under: Jane Smith\" tag can render per\n\u00a71681m clear-and-conspicuous disclosure.\n\n``extra=\"ignore\"`` drops internal write-side fields the consumer surface\nhas no need for \u2014 currently ``requires_manual_review``.",
+        "properties": {
+          "contributing_check_item_ids": {
+            "description": "Check-item ids whose records this dedup group covers. A single item id can appear in multiple entries when the item produced records across multiple dedup groups (one entry per group).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Contributing Check Item Ids",
+            "type": "array",
+            "x-added-in": "2026-12-30"
+          },
+          "matched_under_aliases": {
+            "description": "Plaintext display names (first and last joined by space) under which this group of records was found via alternate-name search per \u00a71681e(b). Empty when every alias display name failed to decrypt \u2014 surface renderers omit the tag entirely in that case.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Under Aliases",
+            "type": "array",
+            "x-added-in": "2026-12-30"
+          }
+        },
+        "required": [
+          "contributing_check_item_ids",
+          "matched_under_aliases"
+        ],
+        "title": "ConsumerAliasDedupMatch",
+        "type": "object"
       },
       "ConsumerCheckSummary": {
         "description": "Summary of a background check visible in consumer file disclosures.",
@@ -10388,6 +10494,22 @@
       "ConsumerReportSummarySchema": {
         "description": "The same summary, plus the fields only the consumer may see.\n\n``extra=\"ignore\"`` on the parent is what keeps internal summary keys off the\npartner surface, and it is load-bearing \u2014 see the note above. The cost is\nthat it is audience-blind: a key added to the summary JSONB for the\n*consumer's* benefit is dropped just as silently on the consumer's own\nroutes, which is not the same decision at all.\n\n#992 hit exactly that. Court-erased records are withheld from the report,\nand the relief that withheld them is named for the consumer but deliberately\nnot for the employer \u2014 telling the employer \"excluded by expungement\"\ndiscloses the erasure the statutes exist to conceal. The relief-named list\nwas moved to a summary key on the reasoning that \"undeclared on\n``ReportSummarySchema`` + absent from ``CONSUMER_INTERNAL_SUMMARY_KEYS`` =\nconsumer-visible\". The first half of that is right and the second is not:\n``ConsumerReportResponse.summary`` was typed with the *partner* schema, so\nthe key reached only the CCPA/GDPR export and none of the three consumer\nreport routes. The consumer and the employer received identical text, which\nis the one outcome the split existed to prevent.\n\nSo the consumer surface gets its own schema. Anything added here is visible\nto the consumer and still invisible to the partner, which is the property\nthe JSONB-key convention was reaching for and could not express.",
         "properties": {
+          "alias_dedup_matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ConsumerAliasDedupMatch"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Records matched under an alternate name per \u00a71681e(b) alias-wave search (AKA, #3737). Each entry names the check-items the dedup group covers and the alternate names the match was found under; consumer surfaces render this as the 'Found under: Jane Smith' \u00a71681m clear-and-conspicuous disclosure. Absent when the report ran before alias-wave search landed or carried no alias-matched records; present with an empty list is not produced by any writer.",
+            "title": "Alias Dedup Matches",
+            "x-added-in": "2026-12-30"
+          },
           "civil_records": {
             "default": 0,
             "description": "Number of civil court records found",
@@ -10778,6 +10900,70 @@
           "statement"
         ],
         "title": "ConsumerStatementResponse",
+        "type": "object"
+      },
+      "ConsumerSupportCategory": {
+        "enum": [
+          "general",
+          "bug",
+          "feedback"
+        ],
+        "title": "ConsumerSupportCategory",
+        "type": "string"
+      },
+      "ConsumerSupportReceipt": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string",
+            "x-added-in": "2026-12-29"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string",
+            "x-added-in": "2026-12-29"
+          }
+        },
+        "required": [
+          "id",
+          "received_at"
+        ],
+        "title": "ConsumerSupportReceipt",
+        "type": "object"
+      },
+      "ConsumerSupportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ConsumerSupportCategory",
+            "x-added-in": "2026-12-29"
+          },
+          "diagnostics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportDiagnosticsOptIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-added-in": "2026-12-29"
+          },
+          "intake_key": {
+            "description": "Opaque retry key. Reuse it for the same submission.",
+            "format": "uuid4",
+            "title": "Intake Key",
+            "type": "string",
+            "x-added-in": "2026-12-29"
+          }
+        },
+        "required": [
+          "intake_key",
+          "category"
+        ],
+        "title": "ConsumerSupportRequest",
         "type": "object"
       },
       "ContactInfoResponse": {
@@ -11787,7 +11973,7 @@
                 "type": "null"
               }
             ],
-            "description": "S3 keys for uploaded supporting documents",
+            "description": "References to supporting documents. Free-form references only: a key in a folder the CRA stores files under (disputes/, identity-theft/, org-applications/, reports/, adverse-actions/, support-case-evidence/) is refused with 422 INVALID_STORAGE_KEY, because the new dispute has no file of its own yet (ADR 0210). Upload evidence after filing.",
             "title": "Evidence Storage Keys",
             "x-added-in": "2026-02-07"
           },
@@ -15314,6 +15500,19 @@
             "description": "Presigned GET URL (valid for 15 minutes), null if generation failed",
             "title": "Download Url",
             "x-added-in": "2026-03-13"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file's name when it was uploaded. Null for files uploaded before names were kept.",
+            "title": "Filename",
+            "x-added-in": "2026-12-24"
           },
           "received_by_cra": {
             "default": false,
@@ -26906,6 +27105,27 @@
         "title": "ProductionReadinessResponse",
         "type": "object"
       },
+      "PublicContactRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ConsumerSupportCategory",
+            "x-added-in": "2026-12-29"
+          },
+          "website": {
+            "default": "",
+            "maxLength": 0,
+            "title": "Website",
+            "type": "string",
+            "x-added-in": "2026-12-29"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "PublicContactRequest",
+        "type": "object"
+      },
       "PurgeStatusResponse": {
         "description": "R93-H2: Typed response for data purge status endpoint.",
         "properties": {
@@ -30095,6 +30315,43 @@
           "message"
         ],
         "title": "StatusResponse",
+        "type": "object"
+      },
+      "SupportDiagnosticErrorCode": {
+        "enum": [
+          "VALIDATION_ERROR",
+          "RATE_LIMIT_EXCEEDED",
+          "SERVICE_UNAVAILABLE",
+          "INTERNAL_ERROR"
+        ],
+        "title": "SupportDiagnosticErrorCode",
+        "type": "string"
+      },
+      "SupportDiagnosticsOptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "const": true,
+            "title": "Consent",
+            "type": "boolean",
+            "x-added-in": "2026-12-29"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportDiagnosticErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-added-in": "2026-12-29"
+          }
+        },
+        "required": [
+          "consent"
+        ],
+        "title": "SupportDiagnosticsOptIn",
         "type": "object"
       },
       "TemplatePreviewRequest": {
@@ -47000,7 +47257,7 @@
                 }
               }
             },
-            "description": "Missing or invalid API key / JWT token"
+            "description": "Unauthorized"
           },
           "402": {
             "content": {
@@ -47113,7 +47370,7 @@
                 }
               }
             },
-            "description": "A data source required by the check's package is not configured on this deployment, so the check cannot be fulfilled. This is a deployment configuration state (not a transient outage): retry only after the provider credentials are configured, or remove the affected item types from the package."
+            "description": "Production check submission is paused, or the deployment cannot fulfill a required data source. Use the error code to distinguish the operational pause from missing source configuration."
           }
         },
         "summary": "Submit a check for processing",
@@ -47123,6 +47380,7 @@
         "x-audience": "partner",
         "x-error-codes": {
           "401": [
+            "AUTHENTICATION_FAILED",
             "API_KEY_REMINT_REQUIRED",
             "PROVIDER_AUTH_DISABLED",
             "PROVIDER_AUTH_MISCONFIGURED",
@@ -47146,7 +47404,8 @@
           "409": [
             "CONFLICT",
             "CONSENT_VERSION_MISMATCH",
-            "IDENTITY_THEFT_BLOCK_ACTIVE"
+            "IDENTITY_THEFT_BLOCK_ACTIVE",
+            "SUBMIT_REQUIRES_CONSUMER_SSN"
           ],
           "412": [
             "CONSENT_REQUIRED",
@@ -47164,7 +47423,8 @@
             "SECURITY_FREEZE_ACTIVE"
           ],
           "503": [
-            "SERVICE_UNAVAILABLE"
+            "SERVICE_UNAVAILABLE",
+            "PRODUCTION_CHECKS_PAUSED"
           ]
         },
         "x-required-scopes": [
@@ -47884,6 +48144,96 @@
         },
         "x-required-scopes": [],
         "x-stability": "stable"
+      }
+    },
+    "/api/v1/consent-flow/{token}/disclosure-bundle": {
+      "get": {
+        "description": "Return the FCRA disclosure text + signed content hash for a session.\n\nNative-signing SDK beta endpoint per ADR 0212 (shape) + ADR 0213 (content\ndelivery). The SDK fetches this at modal-open time, renders the returned\ntext, attests the content hash back at signing, and verifies the\nsignature against its bundled Gonos public key before trusting.\n\nFail-closed on flag-off: default is 404 so the endpoint is invisible to\npath-probing callers until an operator opts in. Mirrors the pattern\nused by ``/_debug/config-fingerprint`` (#932).\n\nUses the token as auth (same as other consent-flow routes). The\nclient-token / publishable-key auth model (per #3834) is a GA concern;\nbeta reuses session tokens.",
+        "operationId": "get_disclosure_bundle_api_v1_consent_flow__token__disclosure_bundle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentFlowDisclosureBundle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded (10 req/60s per token)"
+          }
+        },
+        "summary": "Fetch signed disclosure bundle for the native-signing SDK (beta, #3822)",
+        "tags": [
+          "consent-sessions"
+        ],
+        "x-audience": "public",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "429": [
+            "RATE_LIMIT_EXCEEDED"
+          ]
+        },
+        "x-required-scopes": [],
+        "x-stability": "beta"
       }
     },
     "/api/v1/consent-flow/{token}/extend": {
@@ -48614,6 +48964,7 @@
             "NOT_FOUND"
           ],
           "409": [
+            "CONFLICT",
             "SESSION_ALREADY_EXISTS",
             "CANDIDATE_MISMATCH",
             "CONSENT_ALREADY_SIGNED"
@@ -48981,6 +49332,9 @@
             "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "CONFLICT"
           ],
           "412": [
             "CERTIFICATION_REQUIRED"
@@ -52392,7 +52746,7 @@
     },
     "/api/v1/consumer/delete-request": {
       "post": {
-        "description": "Submit a consumer data deletion request per CCPA or GDPR.\n\nPass ``request_type`` in the body to identify the regime (``ccpa`` by\ndefault; ``gdpr`` for EU residents invoking Article 17 right to erasure).\nBoth regimes are subject to FCRA-mandated retention for active checks and\nactive disputes. NOT for adverse-action windows: this sentence claimed one\nuntil #2229 and no such gate exists here or in the sweep behind it (#2216,\nADR 0080). The route that does gate on an adverse action is\n``request_data_purge`` via ``assert_candidate_purgeable``, a different\npipeline.\n\n**The provision cited here used to be Art. 17(3)(b), and this sentence\nrefuted itself:** it said 17(3)(b) permits the retention \"because the\nprocessing is required by Union/Member State law\". The FCRA is US federal\nlaw, so it is neither \u2014 the docstring stated the test and failed it in the\nsame clause. The provision that fits is **Art. 17(3)(e)** (establishment,\nexercise or defence of legal claims), which pairs with \u00a71681p's limitations\nwindow, and on the CCPA side **\u00a71798.145(d)**'s FCRA activity exemption.\n\nBoth of those are this repo's own reading and are **not counsel-approved** \u2014\nthe question is open on `docs/legal/decisions/CRA-FED-PRIV-001.md` and #2206,\nwhich is why the consumer-facing messages below assert no provision at all.",
+        "description": "Record a verified CCPA deletion or GDPR erasure request.\n\nUnsubmitted drafts are cancelled. Open screening or dispute duties can\ndefer erasure. The request still keeps its original receipt time.",
         "operationId": "request_data_deletion_api_v1_consumer_delete_request_post",
         "requestBody": {
           "content": {
@@ -52446,11 +52800,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Active checks or disputes block deletion"
+            "description": "Validation Error"
           },
           "429": {
             "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
@@ -52512,10 +52866,6 @@
             "ACCOUNT_NOT_LINKED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
-          ],
-          "422": [
-            "ACTIVE_CHECKS",
-            "ACTIVE_DISPUTES"
           ]
         },
         "x-required-org-roles": [
@@ -52970,7 +53320,8 @@
           ],
           "422": [
             "REPORT_SUPERSEDED",
-            "IDEMPOTENCY_KEY_REUSED"
+            "IDEMPOTENCY_KEY_REUSED",
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-org-roles": [
@@ -53453,6 +53804,9 @@
             "EVIDENCE_DETACHED",
             "DISPUTE_NOT_CONTESTABLE",
             "FRIVOLOUS_CONTEST_WINDOW_CLOSED"
+          ],
+          "422": [
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-org-roles": [
@@ -54033,7 +54387,8 @@
             "EVIDENCE_DETACHED"
           ],
           "422": [
-            "EVIDENCE_LIMIT_REACHED"
+            "EVIDENCE_LIMIT_REACHED",
+            "EVIDENCE_MALWARE_DETECTED"
           ]
         },
         "x-required-org-roles": [
@@ -55535,7 +55890,8 @@
             "EVIDENCE_DETACHED"
           ],
           "422": [
-            "ADDITIONAL_EVIDENCE_REQUIRED"
+            "ADDITIONAL_EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-org-roles": [
@@ -60135,7 +60491,7 @@
     },
     "/api/v1/consumer/purge-request": {
       "post": {
-        "description": "M9: Consumer right-to-delete request.\n\nChecks for active checks and active disputes \u2014 those two and no more. This\ndocstring said \"adverse actions\" until #2229 and the gate has never had one:\n`erasure_request_block_selects` carries `ACTIVE_CHECKS` and `ACTIVE_DISPUTES`,\nwhich are also this route's two published error codes. The sweep behind it\ndoes not carry `non_terminal_adverse_action` either, so \u00a71681m progress is\nprotected at neither end \u2014 ADR 0080's gap, sized by\n`pre_notice_erasure_gap_preflight`, open on #2216.\n\nSets retention_expires_at and queues a confirmation notification.",
+        "description": "Accept a portal erasure request through the verified deletion workflow.\n\nThe legacy response token is retained for existing clients. Open duties\ncan defer erasure without losing the original request date.",
         "operationId": "request_data_purge_api_v1_consumer_purge_request_post",
         "responses": {
           "200": {
@@ -61644,6 +62000,166 @@
         "x-stability": "stable"
       }
     },
+    "/api/v1/consumer/support/requests": {
+      "post": {
+        "description": "Accept a category and a retry key. Dedicated rights workflows remain separate.",
+        "operationId": "submit_consumer_support_request_api_v1_consumer_support_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsumerSupportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSupportReceipt"
+                }
+              }
+            },
+            "description": "Receipt for a retried submission"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSupportReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit a consumer support request in Sandbox",
+        "tags": [
+          "consumer"
+        ],
+        "x-audience": "consumer",
+        "x-error-codes": {
+          "400": [
+            "VALIDATION_ERROR"
+          ],
+          "401": [
+            "AUTHENTICATION_FAILED",
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "AUTHORIZATION_FAILED",
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "422": [
+            "IDEMPOTENCY_KEY_REUSED"
+          ]
+        },
+        "x-required-org-roles": [
+          "consumer"
+        ],
+        "x-required-scopes": [],
+        "x-stability": "beta"
+      }
+    },
     "/api/v1/consumer/unsubscribes": {
       "get": {
         "description": "List current notification type unsubscriptions for the consumer.\n\nNotices the FCRA requires are always sent, so no opt-out is listed for them.",
@@ -62836,6 +63352,7 @@
             "VALIDATION_ERROR",
             "INVALID_DISPUTE_REASON",
             "EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY",
             "IDEMPOTENCY_KEY_REUSED"
           ]
         },
@@ -63683,6 +64200,7 @@
           ],
           "422": [
             "ADDITIONAL_EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY",
             "INVALID_EXTENSION_REQUESTED_DAYS",
             "INVALID_EXTENSION_JUSTIFICATION"
           ]
@@ -64354,7 +64872,8 @@
             "EVIDENCE_DETACHED"
           ],
           "422": [
-            "ADDITIONAL_EVIDENCE_REQUIRED"
+            "ADDITIONAL_EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-scopes": [
@@ -73340,6 +73859,118 @@
         },
         "x-required-scopes": [],
         "x-stability": "experimental"
+      }
+    },
+    "/api/v1/public/contact-requests": {
+      "post": {
+        "operationId": "submit_public_contact_api_v1_public_contact_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSupportReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Register a category-only Sandbox contact request",
+        "tags": [
+          "public"
+        ],
+        "x-audience": "public",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "AUTHORIZATION_FAILED",
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "422": [
+            "VALIDATION_ERROR"
+          ],
+          "429": [
+            "RATE_LIMIT_EXCEEDED"
+          ]
+        },
+        "x-required-scopes": [],
+        "x-stability": "beta"
       }
     },
     "/api/v1/public/pricing": {
@@ -93500,7 +94131,7 @@
                 }
               }
             },
-            "description": "Missing or invalid API key / JWT token"
+            "description": "Unauthorized"
           },
           "402": {
             "content": {
@@ -93613,7 +94244,7 @@
                 }
               }
             },
-            "description": "A data source required by the check's package is not configured on this deployment, so the check cannot be fulfilled. This is a deployment configuration state (not a transient outage): retry only after the provider credentials are configured, or remove the affected item types from the package."
+            "description": "Production check submission is paused, or the deployment cannot fulfill a required data source. Use the error code to distinguish the operational pause from missing source configuration."
           }
         },
         "summary": "Submit a check for processing",
@@ -93623,6 +94254,7 @@
         "x-audience": "partner",
         "x-error-codes": {
           "401": [
+            "AUTHENTICATION_FAILED",
             "API_KEY_REMINT_REQUIRED",
             "PROVIDER_AUTH_DISABLED",
             "PROVIDER_AUTH_MISCONFIGURED",
@@ -93646,7 +94278,8 @@
           "409": [
             "CONFLICT",
             "CONSENT_VERSION_MISMATCH",
-            "IDENTITY_THEFT_BLOCK_ACTIVE"
+            "IDENTITY_THEFT_BLOCK_ACTIVE",
+            "SUBMIT_REQUIRES_CONSUMER_SSN"
           ],
           "412": [
             "CONSENT_REQUIRED",
@@ -93664,7 +94297,8 @@
             "SECURITY_FREEZE_ACTIVE"
           ],
           "503": [
-            "SERVICE_UNAVAILABLE"
+            "SERVICE_UNAVAILABLE",
+            "PRODUCTION_CHECKS_PAUSED"
           ]
         },
         "x-required-scopes": [
@@ -94404,6 +95038,106 @@
         },
         "x-required-scopes": [],
         "x-stability": "stable"
+      }
+    },
+    "/api/v2/consent-flow/{token}/disclosure-bundle": {
+      "get": {
+        "description": "Return the FCRA disclosure text + signed content hash for a session.\n\nNative-signing SDK beta endpoint per ADR 0212 (shape) + ADR 0213 (content\ndelivery). The SDK fetches this at modal-open time, renders the returned\ntext, attests the content hash back at signing, and verifies the\nsignature against its bundled Gonos public key before trusting.\n\nFail-closed on flag-off: default is 404 so the endpoint is invisible to\npath-probing callers until an operator opts in. Mirrors the pattern\nused by ``/_debug/config-fingerprint`` (#932).\n\nUses the token as auth (same as other consent-flow routes). The\nclient-token / publishable-key auth model (per #3834) is a GA concern;\nbeta reuses session tokens.",
+        "operationId": "get_disclosure_bundle_api_v2_consent_flow__token__disclosure_bundle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentFlowDisclosureBundle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded (10 req/60s per token)"
+          }
+        },
+        "summary": "Fetch signed disclosure bundle for the native-signing SDK (beta, #3822)",
+        "tags": [
+          "consent-sessions"
+        ],
+        "x-audience": "public",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "429": [
+            "RATE_LIMIT_EXCEEDED"
+          ]
+        },
+        "x-required-scopes": [],
+        "x-stability": "beta"
       }
     },
     "/api/v2/consent-flow/{token}/extend": {
@@ -95164,6 +95898,7 @@
             "NOT_FOUND"
           ],
           "409": [
+            "CONFLICT",
             "SESSION_ALREADY_EXISTS",
             "CANDIDATE_MISMATCH",
             "CONSENT_ALREADY_SIGNED"
@@ -95531,6 +96266,9 @@
             "AUTHORIZATION_FAILED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "409": [
+            "CONFLICT"
           ],
           "412": [
             "CERTIFICATION_REQUIRED"
@@ -99142,7 +99880,7 @@
     },
     "/api/v2/consumer/delete-request": {
       "post": {
-        "description": "Submit a consumer data deletion request per CCPA or GDPR.\n\nPass ``request_type`` in the body to identify the regime (``ccpa`` by\ndefault; ``gdpr`` for EU residents invoking Article 17 right to erasure).\nBoth regimes are subject to FCRA-mandated retention for active checks and\nactive disputes. NOT for adverse-action windows: this sentence claimed one\nuntil #2229 and no such gate exists here or in the sweep behind it (#2216,\nADR 0080). The route that does gate on an adverse action is\n``request_data_purge`` via ``assert_candidate_purgeable``, a different\npipeline.\n\n**The provision cited here used to be Art. 17(3)(b), and this sentence\nrefuted itself:** it said 17(3)(b) permits the retention \"because the\nprocessing is required by Union/Member State law\". The FCRA is US federal\nlaw, so it is neither \u2014 the docstring stated the test and failed it in the\nsame clause. The provision that fits is **Art. 17(3)(e)** (establishment,\nexercise or defence of legal claims), which pairs with \u00a71681p's limitations\nwindow, and on the CCPA side **\u00a71798.145(d)**'s FCRA activity exemption.\n\nBoth of those are this repo's own reading and are **not counsel-approved** \u2014\nthe question is open on `docs/legal/decisions/CRA-FED-PRIV-001.md` and #2206,\nwhich is why the consumer-facing messages below assert no provision at all.",
+        "description": "Record a verified CCPA deletion or GDPR erasure request.\n\nUnsubmitted drafts are cancelled. Open screening or dispute duties can\ndefer erasure. The request still keeps its original receipt time.",
         "operationId": "request_data_deletion_api_v2_consumer_delete_request_post",
         "parameters": [
           {
@@ -99208,11 +99946,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Active checks or disputes block deletion"
+            "description": "Validation Error"
           },
           "429": {
             "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
@@ -99274,10 +100012,6 @@
             "ACCOUNT_NOT_LINKED",
             "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
             "AI_RESTRICTED_FORBIDDEN"
-          ],
-          "422": [
-            "ACTIVE_CHECKS",
-            "ACTIVE_DISPUTES"
           ]
         },
         "x-required-org-roles": [
@@ -99774,7 +100508,8 @@
           ],
           "422": [
             "REPORT_SUPERSEDED",
-            "IDEMPOTENCY_KEY_REUSED"
+            "IDEMPOTENCY_KEY_REUSED",
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-org-roles": [
@@ -100287,6 +101022,9 @@
             "EVIDENCE_DETACHED",
             "DISPUTE_NOT_CONTESTABLE",
             "FRIVOLOUS_CONTEST_WINDOW_CLOSED"
+          ],
+          "422": [
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-org-roles": [
@@ -100897,7 +101635,8 @@
             "EVIDENCE_DETACHED"
           ],
           "422": [
-            "EVIDENCE_LIMIT_REACHED"
+            "EVIDENCE_LIMIT_REACHED",
+            "EVIDENCE_MALWARE_DETECTED"
           ]
         },
         "x-required-org-roles": [
@@ -102479,7 +103218,8 @@
             "EVIDENCE_DETACHED"
           ],
           "422": [
-            "ADDITIONAL_EVIDENCE_REQUIRED"
+            "ADDITIONAL_EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-org-roles": [
@@ -107367,7 +108107,7 @@
     },
     "/api/v2/consumer/purge-request": {
       "post": {
-        "description": "M9: Consumer right-to-delete request.\n\nChecks for active checks and active disputes \u2014 those two and no more. This\ndocstring said \"adverse actions\" until #2229 and the gate has never had one:\n`erasure_request_block_selects` carries `ACTIVE_CHECKS` and `ACTIVE_DISPUTES`,\nwhich are also this route's two published error codes. The sweep behind it\ndoes not carry `non_terminal_adverse_action` either, so \u00a71681m progress is\nprotected at neither end \u2014 ADR 0080's gap, sized by\n`pre_notice_erasure_gap_preflight`, open on #2216.\n\nSets retention_expires_at and queues a confirmation notification.",
+        "description": "Accept a portal erasure request through the verified deletion workflow.\n\nThe legacy response token is retained for existing clients. Open duties\ncan defer erasure without losing the original request date.",
         "operationId": "request_data_purge_api_v2_consumer_purge_request_post",
         "parameters": [
           {
@@ -109002,6 +109742,178 @@
         "x-stability": "stable"
       }
     },
+    "/api/v2/consumer/support/requests": {
+      "post": {
+        "description": "Accept a category and a retry key. Dedicated rights workflows remain separate.",
+        "operationId": "submit_consumer_support_request_api_v2_consumer_support_requests_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsumerSupportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSupportReceipt"
+                }
+              }
+            },
+            "description": "Receipt for a retried submission"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerSupportReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "description": "Rate limit exceeded. Tiers: auth endpoints 10 rpm, consumer endpoints 60 rpm, platform endpoints 120 rpm.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the rate limit window resets. Always 60.",
+                "schema": {
+                  "example": 60,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Maximum requests allowed per 60-second window for this tier.",
+                "schema": {
+                  "example": 120,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Number of requests remaining in the current window.",
+                "schema": {
+                  "example": 0,
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current rate limit window resets.",
+                "schema": {
+                  "example": 42,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit a consumer support request in Sandbox",
+        "tags": [
+          "consumer"
+        ],
+        "x-audience": "consumer",
+        "x-error-codes": {
+          "400": [
+            "VALIDATION_ERROR"
+          ],
+          "401": [
+            "AUTHENTICATION_FAILED",
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "AUTHORIZATION_FAILED",
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "422": [
+            "IDEMPOTENCY_KEY_REUSED"
+          ]
+        },
+        "x-required-org-roles": [
+          "consumer"
+        ],
+        "x-required-scopes": [],
+        "x-stability": "beta"
+      }
+    },
     "/api/v2/consumer/unsubscribes": {
       "get": {
         "description": "List current notification type unsubscriptions for the consumer.\n\nNotices the FCRA requires are always sent, so no opt-out is listed for them.",
@@ -110227,6 +111139,7 @@
             "VALIDATION_ERROR",
             "INVALID_DISPUTE_REASON",
             "EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY",
             "IDEMPOTENCY_KEY_REUSED"
           ]
         },
@@ -111074,6 +111987,7 @@
           ],
           "422": [
             "ADDITIONAL_EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY",
             "INVALID_EXTENSION_REQUESTED_DAYS",
             "INVALID_EXTENSION_JUSTIFICATION"
           ]
@@ -111745,7 +112659,8 @@
             "EVIDENCE_DETACHED"
           ],
           "422": [
-            "ADDITIONAL_EVIDENCE_REQUIRED"
+            "ADDITIONAL_EVIDENCE_REQUIRED",
+            "INVALID_STORAGE_KEY"
           ]
         },
         "x-required-scopes": [
