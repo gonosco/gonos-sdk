@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- **`getConsentHostedUrl(response, options?)`** — defense-in-depth
+  helper that validates a consent-session `hosted_url` before an
+  integrator redirects a candidate to it. Mirrors
+  `getIdentitySandboxHostedUrl`: same shape, same throw-on-invalid
+  contract, different route. Enforces the server-side shape
+  (`https://<gonos.co|*.gonos.co>/consent-flow?token=cs_*` — no port,
+  no userinfo, no fragment, exact `/consent-flow` path). Pass
+  `options.origin` to pin an exact origin (catches a sandbox URL
+  smuggled into production). Returns a `URL`; `.href` is the canonical
+  string. Addresses Selky's 2026-12-22 §6 feedback.
+
 ### Changed
 
 - **OpenAPI contract synced to gonos main at

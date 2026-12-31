@@ -56,7 +56,7 @@ export {
   type CandidateListParams,
 } from "./resources/candidates.js";
 export { ChecksResource, type CheckCreateParams } from "./resources/checks.js";
-export { ConsentResource, type ConsentCreateParams } from "./resources/consent.js";
+export { ConsentResource, getConsentHostedUrl, type ConsentCreateParams } from "./resources/consent.js";
 export { ReportsResource } from "./resources/reports.js";
 export {
   AdverseActionsResource,
