@@ -35,17 +35,26 @@
   for testing will need to update their fixture.
 
 - **OpenAPI contract synced to gonos main at
-  [`c05eee4db`](https://github.com/gonosco/gonos/commit/c05eee4db).**
-  Catches the SDK snapshot up to several additive schema and route
-  changes landed upstream since `0144c42 Refresh 0.9.0 contract and
-  remove obsolete webhook alias`. Additive: new schemas
-  `ConsentFlowDisclosureBundle` (native-signing SDK beta per ADR 0213),
-  `ConsumerAliasDedupMatch`, `ConsumerSupportCategory`,
-  `ConsumerSupportReceipt`, `ConsumerSupportRequest`,
-  `PublicContactRequest`, `SupportDiagnosticErrorCode`,
-  `SupportDiagnosticsOptIn`; new `disclosure_bundle` field inlined on
-  `ConsentSessionResponse`. Subtractive: 15 v2 consumer-portal paths
-  (e.g. `/api/v2/consumer/kba/sessions/{session_id}/submit`,
+  [`c705e1bc1`](https://github.com/gonosco/gonos/commit/c705e1bc1).**
+  Catches the SDK snapshot up to the schema changes landed upstream
+  since `0144c42 Refresh 0.9.0 contract and remove obsolete webhook
+  alias`. Additive: new schemas `ConsentFlowDisclosureBundle` (native-
+  signing SDK beta per ADR 0213), `ConsumerAliasDedupMatch`,
+  `ConsumerSupportCategory`, `ConsumerSupportReceipt`,
+  `ConsumerSupportRequest`, `PublicContactRequest`,
+  `SupportDiagnosticErrorCode`, `SupportDiagnosticsOptIn`; new
+  `disclosure_bundle` field inlined on `ConsentSessionResponse`; new
+  `client_token` field alias on `ConsentSessionResponse`
+  ([ADR 0215 Follow-up #1](https://github.com/gonosco/gonos/blob/main/docs/decisions/0215-consent-session-credential-architecture.md))
+  — read `client_token` in new integrations, the deprecated `token`
+  alias still carries the same value; new
+  `GET /consent-flow/by-session/{session_id}/branding` route
+  ([ADR 0216](https://github.com/gonosco/gonos/blob/main/docs/decisions/0216-consent-flow-split-identifier-for-ssr-branding.md))
+  for SSR branding prefetch from a session id (the rendezvous id in
+  the split-identifier URL); refreshed `hosted_url` OpenAPI example
+  reflecting the ADR-0216 split-identifier form. Subtractive: 15 v2
+  consumer-portal paths (e.g.
+  `/api/v2/consumer/kba/sessions/{session_id}/submit`,
   `/api/v2/consumer/me`, `/api/v2/consumer/reports`) removed from the
   public contract — none of them were wrapped by this SDK (grep in
   `src/` and `test/` confirms no references), so no consumer-facing

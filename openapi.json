@@ -8897,7 +8897,7 @@
             "disclosure_type": "standalone",
             "disclosure_version": "2.0",
             "expires_at": "2026-03-16T14:00:00Z",
-            "hosted_url": "https://gonos.co/consent-flow?token=cs_live_a1b2c3d4e5f6g7h8i9j0",
+            "hosted_url": "https://gonos.co/consent-flow?sid=550e8400-e29b-41d4-a716-446655440000#token=cs_live_a1b2c3d4e5f6g7h8i9j0",
             "id": "550e8400-e29b-41d4-a716-446655440000",
             "locale": "en",
             "organization_id": "660e8400-e29b-41d4-a716-446655440000",
@@ -8931,6 +8931,20 @@
             "title": "Check Id",
             "type": "string",
             "x-added-in": "2026-03-11"
+          },
+          "client_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Session credential for the native-signing SDK and the hosted flow. Same value as the deprecated ``token`` field (ADR 0215 N-client-token); prefer ``client_token`` in new integrations. Populated only on the creation response \u2014 subsequent reads of detail / list routes return ``None`` because the raw credential is not stored server-side. Name chosen to match the Stripe ``client_secret`` mental model SDK integrators reach for by muscle memory.",
+            "readOnly": true,
+            "title": "Client Token",
+            "x-added-in": "2026-12-31"
           },
           "completed_at": {
             "anyOf": [
@@ -9072,6 +9086,8 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated alias for ``client_token`` (ADR 0215 N-client-token). SDK integrators should read ``client_token`` instead \u2014 the two fields always carry the same value, and ``token`` will be removed at the 1.0 SDK. Populated only on the creation response (the same call that returns ``hosted_url``); ``None`` on subsequent reads because the raw credential is not stored server-side.",
             "title": "Token",
             "x-added-in": "2026-03-12"
           },
@@ -9108,6 +9124,7 @@
           "expires_at",
           "created_at",
           "updated_at",
+          "client_token",
           "expired"
         ],
         "title": "ConsentSessionResponse",
@@ -47949,6 +47966,97 @@
         "x-required-scopes": [
           "compliance:read"
         ],
+        "x-stability": "stable"
+      }
+    },
+    "/api/v1/consent-flow/by-session/{session_id}/branding": {
+      "get": {
+        "description": "Return the org's branding for a consent session, keyed by session id.\n\nADR 0216: the consent-flow URL carries ``?sid=<session_id>#token=<cred>``.\nThe Next.js server component at ``frontend/src/app/consent-flow/page.tsx``\nreads ``sid`` (the fragment never reaches the server) and calls this\nroute to prefetch branding at SSR time, so first paint is branded\n(#2951) even though the credential is fragment-only.\n\nSession id is not a credential \u2014 it is returned on every\n``ConsentSessionResponse`` (platform, portal, webhooks) and a UUIDv4 is\nnot enumerable. Branding itself carries only the company name, logo,\nand primary color \u2014 nothing \u00a71681-sensitive. Same rate-limit shape as\nthe token-keyed ``/consent-flow/{token}/branding`` sibling; same\nterminal-session allowance (expired / completed / cancelled sessions\nstill render a branded error screen).",
+        "operationId": "prefetch_consent_session_branding_by_id_api_v1_consent_flow_by_session__session_id__branding_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentFlowBranding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded (10 req/60s per session id)"
+          }
+        },
+        "summary": "Prefetch branding by session id (SSR skeleton, no credential)",
+        "tags": [
+          "consent-sessions"
+        ],
+        "x-audience": "public",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "422": [
+            "RATE_LIMIT_EXCEEDED"
+          ]
+        },
+        "x-required-scopes": [],
         "x-stability": "stable"
       }
     },
@@ -94823,6 +94931,107 @@
         "x-required-scopes": [
           "compliance:read"
         ],
+        "x-stability": "stable"
+      }
+    },
+    "/api/v2/consent-flow/by-session/{session_id}/branding": {
+      "get": {
+        "description": "Return the org's branding for a consent session, keyed by session id.\n\nADR 0216: the consent-flow URL carries ``?sid=<session_id>#token=<cred>``.\nThe Next.js server component at ``frontend/src/app/consent-flow/page.tsx``\nreads ``sid`` (the fragment never reaches the server) and calls this\nroute to prefetch branding at SSR time, so first paint is branded\n(#2951) even though the credential is fragment-only.\n\nSession id is not a credential \u2014 it is returned on every\n``ConsentSessionResponse`` (platform, portal, webhooks) and a UUIDv4 is\nnot enumerable. Branding itself carries only the company name, logo,\nand primary color \u2014 nothing \u00a71681-sensitive. Same rate-limit shape as\nthe token-keyed ``/consent-flow/{token}/branding`` sibling; same\nterminal-session allowance (expired / completed / cancelled sessions\nstill render a branded error screen).",
+        "operationId": "prefetch_consent_session_branding_by_id_api_v2_consent_flow_by_session__session_id__branding_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "X-Api-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentFlowBranding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded (10 req/60s per session id)"
+          }
+        },
+        "summary": "Prefetch branding by session id (SSR skeleton, no credential)",
+        "tags": [
+          "consent-sessions"
+        ],
+        "x-audience": "public",
+        "x-error-codes": {
+          "401": [
+            "API_KEY_REMINT_REQUIRED",
+            "PROVIDER_AUTH_DISABLED",
+            "PROVIDER_AUTH_MISCONFIGURED",
+            "PROVIDER_AUTH_UNAVAILABLE",
+            "PROVIDER_TOKEN_EXPIRED",
+            "PROVIDER_TOKEN_INVALID",
+            "PROVIDER_USER_NOT_PROVISIONED"
+          ],
+          "402": [
+            "SUBSCRIPTION_SUSPENDED"
+          ],
+          "403": [
+            "SANDBOX_KEY_REQUIRES_FIXTURE_LAST_NAME",
+            "AI_RESTRICTED_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "422": [
+            "RATE_LIMIT_EXCEEDED"
+          ]
+        },
+        "x-required-scopes": [],
         "x-stability": "stable"
       }
     },
