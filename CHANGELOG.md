@@ -8,14 +8,31 @@
   helper that validates a consent-session `hosted_url` before an
   integrator redirects a candidate to it. Mirrors
   `getIdentitySandboxHostedUrl`: same shape, same throw-on-invalid
-  contract, different route. Enforces the server-side shape
-  (`https://<gonos.co|*.gonos.co>/consent-flow?token=cs_*` — no port,
-  no userinfo, no fragment, exact `/consent-flow` path). Pass
-  `options.origin` to pin an exact origin (catches a sandbox URL
-  smuggled into production). Returns a `URL`; `.href` is the canonical
-  string. Addresses Selky's 2026-12-22 §6 feedback.
+  contract, different route. Enforces the server-side split-identifier
+  shape per ADR 0216
+  (`https://<gonos.co|*.gonos.co>/consent-flow?sid=<session_uuid>#token=<credential>`
+  — no port, no userinfo, exact `/consent-flow` path, UUID `sid` in
+  query, non-empty `token` in fragment). Pass `options.origin` to pin
+  an exact origin (catches a sandbox URL smuggled into production).
+  Returns a `URL`; `.href` is the canonical string. Addresses Selky's
+  2026-12-22 §6 feedback.
 
 ### Changed
+
+- **`getConsentHostedUrl` aligned to the ADR 0216 split-identifier URL
+  form** (`?sid=<uuid>#token=<credential>`), in sync with
+  `gonos/services/hosted_urls.py:consent_flow_url`. Fragments are now
+  required (the credential lives in the fragment so it never reaches
+  access logs or `Referer` headers); a URL in the legacy `?token=…`
+  query form is rejected with an ADR-0216 error message so an
+  integrator reusing a stored pre-ADR-0216 URL learns about it now
+  rather than through a 4xx at the candidate's browser. The helper
+  also validates `sid` is a UUID and that the query contains exactly
+  one parameter. No live producers of the legacy form exist on gonos
+  `main` (`consent_flow_url` only mints the split form post ADR 0216),
+  but this is still a pre-1.0 breaking change to the helper's
+  accepted input shape — an integrator who hand-built a query-form URL
+  for testing will need to update their fixture.
 
 - **OpenAPI contract synced to gonos main at
   [`c05eee4db`](https://github.com/gonosco/gonos/commit/c05eee4db).**
