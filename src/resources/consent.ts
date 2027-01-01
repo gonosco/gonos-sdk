@@ -24,6 +24,13 @@ import type { Paginated } from "../models.js";
  */
 const CONSENT_FLOW_PATHNAME = "/consent-flow";
 
+/** Any 8-4-4-4-12 hex UUID. Deliberately NOT a v4-variant-bits check — the
+ * goal is to catch a `sid` that's missing or mangled (an empty string, a
+ * token accidentally interpolated into the query, a base64 blob), not to
+ * audit UUID generation. Tightening to v4 rejects hand-written test UUIDs.
+ */
+const UUID_LOOSE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Validate the `hosted_url` returned from a consent-session API call and
  * return it parsed as a {@link URL}. Call this before redirecting a candidate.
  *
@@ -35,12 +42,22 @@ const CONSENT_FLOW_PATHNAME = "/consent-flow";
  * or an integrator storing the URL and losing track of which environment
  * minted it.
  *
- * Validation enforces the shape the Gonos server itself constructs
- * (`https://<host>/consent-flow?token=<cs_*>`):
+ * Validation enforces the shape the Gonos server itself constructs, per
+ * ADR 0216 (split-identifier URL):
+ *
+ *     https://<host>/consent-flow?sid=<session_uuid>#token=<credential>
+ *
+ * The `sid` (rendezvous identifier) lives in the query string so the
+ * Next.js Server Component at `frontend/src/app/consent-flow/page.tsx`
+ * can prefetch the branded header at SSR time. The `token` (the access
+ * credential) lives in the URL fragment so it never reaches access logs,
+ * `Referer` headers, or browser history — fragments are client-only.
  *
  * - scheme is `https:` (never `http:`, never `javascript:`, etc.)
- * - no port, no userinfo, no fragment
+ * - no port, no userinfo
  * - pathname is exactly `/consent-flow`
+ * - query has exactly one parameter, `sid`, and its value is a UUID
+ * - fragment is `#token=<non-empty>` (the access credential)
  * - hostname is `gonos.co` or ends with `.gonos.co` *unless* a caller-supplied
  *   `options.origin` pins an exact origin. Pass the origin from your
  *   environment config to catch a sandbox URL smuggled into production.
@@ -48,7 +65,7 @@ const CONSENT_FLOW_PATHNAME = "/consent-flow";
  * Throws {@link GonosError} on any violation. Returns a parsed `URL` on
  * success; `.href` reads the canonical string for `res.redirect(…)`.
  *
- * Addresses Selky's 2026-12-22 §6 ask.
+ * Addresses Selky's 2026-12-22 §6 ask; updated for ADR 0216.
  *
  * @example
  *   const session = await client.consent.create({ ... });
@@ -86,7 +103,7 @@ export function getConsentHostedUrl(
   if (url.protocol !== "https:") {
     throw new GonosError(
       `Consent hosted_url must use the https: scheme — got ${url.protocol}. ` +
-        "Never redirect a candidate to a non-HTTPS URL; the consent token is part of the query string.",
+        "Never redirect a candidate to a non-HTTPS URL.",
     );
   }
 
@@ -97,11 +114,7 @@ export function getConsentHostedUrl(
   }
 
   if (url.username || url.password) {
-    throw new GonosError("Consent hosted_url must not include userinfo — the token lives in the query string, not the authority.");
-  }
-
-  if (url.hash) {
-    throw new GonosError("Consent hosted_url must not include a URL fragment — Gonos does not use fragments in the hosted flow.");
+    throw new GonosError("Consent hosted_url must not include userinfo — the rendezvous id lives in the query string, the credential in the URL fragment.");
   }
 
   // Accept a trailing slash on the path — the server's own config validator
@@ -115,6 +128,64 @@ export function getConsentHostedUrl(
     throw new GonosError(
       `Consent hosted_url path must be ${CONSENT_FLOW_PATHNAME} — got ${url.pathname}. ` +
         "The Gonos frontend only serves the consent flow at this exact path; any other path 404s.",
+    );
+  }
+
+  // Legacy query-form URL (`?token=cs_*`) — the server stopped minting these
+  // at ADR 0216 and the frontend server component no longer reads them. Fail
+  // fast with a clear message so an integrator storing pre-ADR-0216 URLs
+  // learns about it now rather than through a 4xx at the candidate's browser.
+  if (url.searchParams.has("token")) {
+    throw new GonosError(
+      "Consent hosted_url uses the legacy ?token=… query form. Per ADR 0216 the " +
+        "server now mints ?sid=<uuid>#token=<credential>. Re-fetch the session " +
+        "from the API instead of reusing a stored URL, and upgrade to an SDK " +
+        "that produces the split form.",
+    );
+  }
+
+  // Query must be exactly `?sid=<uuid>`. Extra params are a server regression
+  // or a tampered URL — either way the frontend only reads `sid`, so quietly
+  // accepting would mask the problem.
+  const sid = url.searchParams.get("sid");
+  if (sid === null) {
+    throw new GonosError(
+      "Consent hosted_url is missing the required ?sid=<session_id> query parameter. " +
+        "Per ADR 0216 the rendezvous identifier lives in the query string and the " +
+        "access credential in the URL fragment.",
+    );
+  }
+  if (!UUID_LOOSE.test(sid)) {
+    throw new GonosError(
+      "Consent hosted_url ?sid=… is not a valid UUID. The rendezvous identifier " +
+        "must be the consent session's id (UUID).",
+    );
+  }
+  // `URLSearchParams` doesn't expose a count directly; iterate once.
+  let paramCount = 0;
+  for (const _ of url.searchParams) paramCount += 1;
+  if (paramCount !== 1) {
+    throw new GonosError(
+      "Consent hosted_url query must contain exactly one parameter (?sid=<uuid>). " +
+        "Extra parameters are not recognised by the Gonos consent flow.",
+    );
+  }
+
+  // Fragment must be `#token=<non-empty>`. `URL.hash` includes the leading
+  // `#`; strip it before parsing. The server URL-encodes the token on mint,
+  // so we parse with `URLSearchParams` to get the decoded value.
+  if (!url.hash) {
+    throw new GonosError(
+      "Consent hosted_url is missing the required #token=<credential> fragment. " +
+        "Per ADR 0216 the access credential lives in the URL fragment so it never " +
+        "reaches access logs or Referer headers.",
+    );
+  }
+  const fragmentParams = new URLSearchParams(url.hash.slice(1));
+  const token = fragmentParams.get("token");
+  if (token === null || token.length === 0) {
+    throw new GonosError(
+      "Consent hosted_url fragment must be #token=<non-empty credential>.",
     );
   }
 

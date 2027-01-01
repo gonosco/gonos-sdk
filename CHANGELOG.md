@@ -8,27 +8,53 @@
   helper that validates a consent-session `hosted_url` before an
   integrator redirects a candidate to it. Mirrors
   `getIdentitySandboxHostedUrl`: same shape, same throw-on-invalid
-  contract, different route. Enforces the server-side shape
-  (`https://<gonos.co|*.gonos.co>/consent-flow?token=cs_*` — no port,
-  no userinfo, no fragment, exact `/consent-flow` path). Pass
-  `options.origin` to pin an exact origin (catches a sandbox URL
-  smuggled into production). Returns a `URL`; `.href` is the canonical
-  string. Addresses Selky's 2026-12-22 §6 feedback.
+  contract, different route. Enforces the server-side split-identifier
+  shape per ADR 0216
+  (`https://<gonos.co|*.gonos.co>/consent-flow?sid=<session_uuid>#token=<credential>`
+  — no port, no userinfo, exact `/consent-flow` path, UUID `sid` in
+  query, non-empty `token` in fragment). Pass `options.origin` to pin
+  an exact origin (catches a sandbox URL smuggled into production).
+  Returns a `URL`; `.href` is the canonical string. Addresses Selky's
+  2026-12-22 §6 feedback.
 
 ### Changed
 
+- **`getConsentHostedUrl` aligned to the ADR 0216 split-identifier URL
+  form** (`?sid=<uuid>#token=<credential>`), in sync with
+  `gonos/services/hosted_urls.py:consent_flow_url`. Fragments are now
+  required (the credential lives in the fragment so it never reaches
+  access logs or `Referer` headers); a URL in the legacy `?token=…`
+  query form is rejected with an ADR-0216 error message so an
+  integrator reusing a stored pre-ADR-0216 URL learns about it now
+  rather than through a 4xx at the candidate's browser. The helper
+  also validates `sid` is a UUID and that the query contains exactly
+  one parameter. No live producers of the legacy form exist on gonos
+  `main` (`consent_flow_url` only mints the split form post ADR 0216),
+  but this is still a pre-1.0 breaking change to the helper's
+  accepted input shape — an integrator who hand-built a query-form URL
+  for testing will need to update their fixture.
+
 - **OpenAPI contract synced to gonos main at
-  [`c05eee4db`](https://github.com/gonosco/gonos/commit/c05eee4db).**
-  Catches the SDK snapshot up to several additive schema and route
-  changes landed upstream since `0144c42 Refresh 0.9.0 contract and
-  remove obsolete webhook alias`. Additive: new schemas
-  `ConsentFlowDisclosureBundle` (native-signing SDK beta per ADR 0213),
-  `ConsumerAliasDedupMatch`, `ConsumerSupportCategory`,
-  `ConsumerSupportReceipt`, `ConsumerSupportRequest`,
-  `PublicContactRequest`, `SupportDiagnosticErrorCode`,
-  `SupportDiagnosticsOptIn`; new `disclosure_bundle` field inlined on
-  `ConsentSessionResponse`. Subtractive: 15 v2 consumer-portal paths
-  (e.g. `/api/v2/consumer/kba/sessions/{session_id}/submit`,
+  [`c705e1bc1`](https://github.com/gonosco/gonos/commit/c705e1bc1).**
+  Catches the SDK snapshot up to the schema changes landed upstream
+  since `0144c42 Refresh 0.9.0 contract and remove obsolete webhook
+  alias`. Additive: new schemas `ConsentFlowDisclosureBundle` (native-
+  signing SDK beta per ADR 0213), `ConsumerAliasDedupMatch`,
+  `ConsumerSupportCategory`, `ConsumerSupportReceipt`,
+  `ConsumerSupportRequest`, `PublicContactRequest`,
+  `SupportDiagnosticErrorCode`, `SupportDiagnosticsOptIn`; new
+  `disclosure_bundle` field inlined on `ConsentSessionResponse`; new
+  `client_token` field alias on `ConsentSessionResponse`
+  ([ADR 0215 Follow-up #1](https://github.com/gonosco/gonos/blob/main/docs/decisions/0215-consent-session-credential-architecture.md))
+  — read `client_token` in new integrations, the deprecated `token`
+  alias still carries the same value; new
+  `GET /consent-flow/by-session/{session_id}/branding` route
+  ([ADR 0216](https://github.com/gonosco/gonos/blob/main/docs/decisions/0216-consent-flow-split-identifier-for-ssr-branding.md))
+  for SSR branding prefetch from a session id (the rendezvous id in
+  the split-identifier URL); refreshed `hosted_url` OpenAPI example
+  reflecting the ADR-0216 split-identifier form. Subtractive: 15 v2
+  consumer-portal paths (e.g.
+  `/api/v2/consumer/kba/sessions/{session_id}/submit`,
   `/api/v2/consumer/me`, `/api/v2/consumer/reports`) removed from the
   public contract — none of them were wrapped by this SDK (grep in
   `src/` and `test/` confirms no references), so no consumer-facing
