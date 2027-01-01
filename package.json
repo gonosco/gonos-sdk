@@ -43,6 +43,8 @@
     "generate-statuses-check": "node scripts/generate-statuses.mjs --check",
     "generate-idempotent-ops": "node scripts/generate-idempotent-ops.mjs",
     "generate-idempotent-ops-check": "node scripts/generate-idempotent-ops.mjs --check",
+    "generate-webhook-events": "node scripts/generate-webhook-events.mjs",
+    "generate-webhook-events-check": "node scripts/generate-webhook-events.mjs --check",
     "check-tarball-size": "node scripts/check-tarball-size.mjs",
     "verify-package": "./scripts/verify-package.sh"
   },

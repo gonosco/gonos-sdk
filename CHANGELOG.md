@@ -4,6 +4,38 @@
 
 ### Added
 
+- **`parseWebhookEvent(opts)`** — typed discriminated-union webhook
+  parser (ADR 0198). Composes `verifyWebhookSignature` with a JSON
+  parse + catalog-membership check so a receiver's
+  `switch(event.event_type)` becomes exhaustive at compile time, in
+  place of every integrator's hand-rolled `JSON.parse + as {...}`
+  cast. Returns
+  `{ok: true; event: GonosWebhookEvent} | {ok: false; reason:
+  'bad_signature' | 'malformed_body' | 'unknown_event_type';
+  detail?}` — distinct discriminants so observability can separate
+  a receiver-config bug (`bad_signature`) from a platform bug
+  (`malformed_body`) from an SDK-version lag
+  (`unknown_event_type`). Addresses Selky's 2026-12-22 §3
+  feedback; the sibling `verifyWebhookSignature` primitive is
+  unchanged for callers who want verification without parsing.
+- **`GonosWebhookEvent`** — discriminated union over every
+  `WebhookEventType` value. Each known arm pairs its event_type
+  discriminant with a typed payload from the OpenAPI
+  `components/schemas` catalog (30 events have a typed `*Payload`
+  schema today; the other 28 known arms carry `payload:
+  Record<string, unknown>` — the discriminant is in the platform
+  catalog even when the payload isn't typed in the spec). The
+  forward-compat arm (`known: false`) keeps a 0.X SDK working
+  against a 0.Y server that added a new event (Standard Webhooks
+  receiver-policies guidance). Narrow on `event.known === true`
+  for strict exhaustiveness.
+- **`KNOWN_WEBHOOK_EVENT_TYPES`** — the runtime `ReadonlySet<string>`
+  `parseWebhookEvent` branches on to set `known: true | false`.
+  Exposed for compatibility probes — e.g. warn on a receiver
+  registering for an event this SDK version doesn't yet type.
+- **`ParseWebhookResult`** and **`ParseWebhookFailureReason`** — the
+  result-object types for `parseWebhookEvent`.
+
 - **`getConsentHostedUrl(response, options?)`** — defense-in-depth
   helper that validates a consent-session `hosted_url` before an
   integrator redirects a candidate to it. Mirrors

@@ -26,19 +26,29 @@ import { dirname, resolve } from "node:path";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..");
 
-// Budgets set from the post-ADR-0183 baseline (2026-12-17):
-//   packed:     176,409 bytes  →  budget   203,000 (+15%)
-//   unpacked:   881,399 bytes  →  budget 1,014,000 (+15%)
-//   files:           48        →  budget        55
-// ADR 0183 strip (paths + operations out of the shipped api.ts) cut
-// unpacked from 3,058,369 → 881,399 (-71.2%) and packed from 298,190 →
-// 176,409 (-40.8%).
+// Budgets set from the post-ADR-0198 baseline (2027-01-01):
+//   packed:     206,798 bytes  →  budget   238,000 (+15%)
+//   unpacked:   981,357 bytes  →  budget 1,129,000 (+15%)
+//   files:           56        →  budget        60
+// ADR 0198 (parseWebhookEvent / gonos-sdk#169) added one generated
+// file (src/webhook-events.generated.ts) and expanded webhooks.ts
+// with the parser runtime. Net from the prior baseline: packed
+// +30,389 B (+17.2%), unpacked +99,958 B (+11.3%), files +8 (the
+// one source file plus the api.ts-level type expansions picked up
+// by openapi-typescript following the new import graph). Files
+// tightened to +4 headroom (from +7) so a further generated file
+// forces a fresh deliberate raise rather than coasting.
+//
+// Prior baseline (2026-12-17, ADR 0183): ADR 0183 strip (paths +
+// operations out of the shipped api.ts) cut unpacked from
+// 3,058,369 → 881,399 (-71.2%) and packed from 298,190 → 176,409
+// (-40.8%).
 //
 // A drop below the budget is fine — the gate only fails on overshoot.
 // Update deliberately with a commit message that names what grew and why.
-const BUDGET_PACKED_BYTES = 203_000;
-const BUDGET_UNPACKED_BYTES = 1_014_000;
-const BUDGET_FILES = 55;
+const BUDGET_PACKED_BYTES = 238_000;
+const BUDGET_UNPACKED_BYTES = 1_129_000;
+const BUDGET_FILES = 60;
 
 function packDryRun() {
   const result = spawnSync("npm", ["pack", "--dry-run", "--json"], {
