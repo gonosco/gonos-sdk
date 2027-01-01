@@ -41,13 +41,20 @@ export {
   verifyWebhookSignature,
   verifyIdentitySandboxWebhook,
   isGonosWebhookPing,
+  parseWebhookEvent,
   type IdentitySandboxLifecycleEvent,
+  type ParseWebhookResult,
+  type ParseWebhookFailureReason,
   Webhook,
   WebhookVerificationError,
   type VerifyWebhookOptions,
   type VerifyWebhookResult,
   type WebhookHeaders,
 } from "./webhooks.js";
+export {
+  type GonosWebhookEvent,
+  KNOWN_WEBHOOK_EVENT_TYPES,
+} from "./webhook-events.generated.js";
 
 // Resource classes and their parameter types.
 export {

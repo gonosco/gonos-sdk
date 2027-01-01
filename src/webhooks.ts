@@ -1,5 +1,14 @@
 import { Webhook, WebhookVerificationError } from "standardwebhooks";
 
+// Internal use only — the public re-export lives in ``src/index.ts`` so
+// there is exactly one import path for consumers. A duplicate re-export
+// here would create two entry points for the same symbol and force any
+// future rename to update both (review finding 1 on gonos-sdk#169).
+import {
+  type GonosWebhookEvent,
+  KNOWN_WEBHOOK_EVENT_TYPES,
+} from "./webhook-events.generated.js";
+
 /**
  * Re-exports from the ``standardwebhooks`` npm library, which implements the
  * `Standard Webhooks spec <https://www.standardwebhooks.com/>`_. Gonos emits
@@ -308,4 +317,151 @@ export function verifyIdentitySandboxWebhook(
   } catch {
     return null;
   }
+}
+
+/** Why each failure arm is a distinct discriminant. `bad_signature` is a
+ *  receiver-configuration problem (wrong secret, header tamper, or replay
+ *  outside the spec's clock window); `malformed_body` is a platform bug
+ *  (valid signature over something that isn't a Gonos event); and
+ *  `unknown_event_type` is an SDK-version lag (the platform shipped a new
+ *  event this SDK hasn't regenned against yet). Receivers emit distinct
+ *  metrics and runbook responses per cause, which ``{verified: false,
+ *  reason: string}`` — the shape ``verifyWebhookSignature`` already returns
+ *  — can't do because the cause isn't in the discriminant. */
+export type ParseWebhookFailureReason =
+  | "bad_signature"
+  | "malformed_body"
+  | "unknown_event_type";
+
+/** Discriminated result of ``parseWebhookEvent``. Narrow on ``result.ok``;
+ *  the failure arm's ``reason`` distinguishes the three causes above. */
+export type ParseWebhookResult =
+  | { ok: true; event: GonosWebhookEvent }
+  | { ok: false; reason: ParseWebhookFailureReason; detail?: string };
+
+/**
+ * Verify a Gonos webhook AND narrow its payload to a typed discriminated
+ * union over ``WebhookEventType`` (ADR 0198).
+ *
+ * Composes ``verifyWebhookSignature`` (sibling primitive, unchanged) with a
+ * JSON parse + catalog-membership check, so the integrator gets a single
+ * ``switch(event.event_type)`` with compile-time exhaustiveness instead of
+ * a hand-rolled ``JSON.parse + as`` cast. The single-event precedent is
+ * ``verifyIdentitySandboxWebhook`` above — this generalizes that shape
+ * across the 30+ event catalog.
+ *
+ * ```ts
+ * app.post("/gonos", express.raw({ type: "application/json" }), (req, res) => {
+ *   const result = parseWebhookEvent({
+ *     payload: req.body,
+ *     headers: req.headers as Record<string, string>,
+ *     secret: process.env.GONOS_WEBHOOK_SECRET!,
+ *   });
+ *   if (!result.ok) {
+ *     console.warn("webhook rejected:", result.reason);
+ *     return res.status(result.reason === "bad_signature" ? 401 : 400).end();
+ *   }
+ *   switch (result.event.event_type) {
+ *     case "check.completed":
+ *       // result.event.payload narrowed to CheckCompletedPayload
+ *       return res.status(200).end();
+ *     default:
+ *       // Unknown-future event or known-but-not-yet-handled — respond 200
+ *       // so Standard Webhooks doesn't retry.
+ *       return res.status(200).end();
+ *   }
+ * });
+ * ```
+ *
+ * ``event_id`` on the parsed envelope is the ``webhook-id`` header value.
+ * No ``*Payload`` schema declares an ``event_id`` field, and reading a
+ * header post-signature-verify is safe — the signature covers that
+ * header, so a forged id would have failed ``verifyWebhookSignature``.
+ *
+ * Unknown event types are ``ok: true`` with ``event.known === false``
+ * (ADR 0198 option E: forward compat). A 0.X SDK keeps working against a
+ * 0.Y server that added a new event, and a receiver that wants strict
+ * exhaustiveness narrows on ``event.known === true`` to drop the forward-
+ * compat arm.
+ */
+export function parseWebhookEvent(opts: VerifyWebhookOptions): ParseWebhookResult {
+  // JSON.parse first, signature verify second. ``standardwebhooks``'s
+  // ``Webhook.verify`` parses JSON internally and throws a generic
+  // ``SyntaxError`` on invalid JSON — which ``verifyWebhookSignature``
+  // catches and collapses to the generic "verification failed" reason.
+  // That collapse means a correctly-signed-but-malformed-body delivery
+  // would be indistinguishable from a bad signature at this layer.
+  // Parsing up front keeps the three failure discriminants precise:
+  // malformed_body catches JSON issues before signature verification
+  // runs, and a body that survives ``JSON.parse`` no longer trips the
+  // library's inner parse, so any residual ``verified: false`` is a
+  // real HMAC / timestamp / header problem.
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(
+      typeof opts.payload === "string" ? opts.payload : opts.payload.toString("utf-8"),
+    );
+  } catch (e) {
+    const detail = e instanceof Error ? e.message : String(e);
+    return { ok: false, reason: "malformed_body", detail };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, reason: "malformed_body", detail: "payload is not a JSON object" };
+  }
+  const eventType = (parsed as { event_type?: unknown }).event_type;
+  if (typeof eventType !== "string") {
+    return { ok: false, reason: "malformed_body", detail: "payload has no event_type discriminant" };
+  }
+
+  const verification = verifyWebhookSignature(opts);
+  if (!verification.verified) {
+    return { ok: false, reason: "bad_signature", detail: verification.reason };
+  }
+
+  // Header normalization already succeeded inside
+  // ``verifyWebhookSignature`` above. Re-call here to pull ``webhook-id``
+  // as ``event_id`` — cheap (a three-key build) and keeps
+  // ``parseWebhookEvent`` composable on the public primitive without
+  // exporting the normalizer.
+  const flatHeaders = normalizeWebhookHeaders(opts.headers);
+  if (!flatHeaders) {
+    // Practically unreachable: verification succeeded, which means the
+    // normalizer returned a value on the call above. Keep the guard so
+    // a future change to ``verifyWebhookSignature``'s contract can't
+    // produce a typed event with a missing ``event_id``.
+    return { ok: false, reason: "malformed_body", detail: "missing webhook-id header" };
+  }
+  const eventId = flatHeaders["webhook-id"];
+
+  if (!KNOWN_WEBHOOK_EVENT_TYPES.has(eventType)) {
+    // Option E (forward compat): hand the caller a typed-envelope arm so
+    // the receiver can log + 200 rather than erroring. A strict caller
+    // narrows on ``event.known === true`` to reject this arm at compile
+    // time. Distinct discriminant lets observability separate "SDK lag"
+    // from "bad signature" / "bad body".
+    return {
+      ok: true,
+      event: {
+        event_id: eventId,
+        event_type: eventType,
+        payload: parsed,
+        known: false,
+      },
+    };
+  }
+  // ``parsed`` is the wire body; every typed ``*Payload`` schema declares
+  // ``event_type`` as a const, so structural narrowing on the arm holds.
+  // The ``as GonosWebhookEvent`` cast is scoped to this single assignment
+  // because TypeScript can't prove the payload's full shape from a
+  // catalog-membership check alone — runtime field validation is not in
+  // scope here (matches the Python side's discriminator-only narrowing).
+  return {
+    ok: true,
+    event: {
+      event_id: eventId,
+      event_type: eventType,
+      payload: parsed,
+      known: true,
+    } as GonosWebhookEvent,
+  };
 }
