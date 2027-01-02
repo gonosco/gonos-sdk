@@ -93,6 +93,19 @@
   type surface changes. `src/api.ts` regenerates on `prebuild` /
   `pretest` so no manual regeneration step for consumers.
 
+- **OpenAPI contract synced to gonos main at
+  [`a90fea0c0`](https://github.com/gonosco/gonos/commit/a90fea0c0).**
+  Incremental catch-up since `c705e1bc1`. Three `summary` field
+  reverts on the support-intake endpoints (`"…in Sandbox"` →
+  `"…"`) — no operation/path/schema change. Additive: `503
+  SERVICE_UNAVAILABLE` response documented on
+  `POST /api/v2/consumer/support/requests` and
+  `POST /api/v2/consumer/support/requests/public-contact` (gonos
+  #3873 attachment-free support intake gating). No SDK surface
+  changes — neither endpoint is wrapped by this SDK, 503 is
+  additive to the existing response map. Supersedes stale
+  auto-refresh PR #137.
+
 ## 0.9.0
 
 **0.9.0 (pre-1.0 breaking cutover).** The planned breaking changes ship

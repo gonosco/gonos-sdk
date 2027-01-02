@@ -62227,7 +62227,7 @@
             }
           }
         },
-        "summary": "Submit a consumer support request in Sandbox",
+        "summary": "Submit a consumer support request",
         "tags": [
           "consumer"
         ],
@@ -74042,9 +74042,19 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
-        "summary": "Register a category-only Sandbox contact request",
+        "summary": "Register a category-only contact request",
         "tags": [
           "public"
         ],
@@ -74075,6 +74085,9 @@
           ],
           "429": [
             "RATE_LIMIT_EXCEEDED"
+          ],
+          "503": [
+            "SERVICE_UNAVAILABLE"
           ]
         },
         "x-required-scopes": [],
@@ -110082,7 +110095,7 @@
             }
           }
         },
-        "summary": "Submit a consumer support request in Sandbox",
+        "summary": "Submit a consumer support request",
         "tags": [
           "consumer"
         ],
